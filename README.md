@@ -56,8 +56,12 @@ DM 是本地规则引擎（`assets/js/drama.js`），输入的动作用 `keys` �
 
 ```js
 window.Drama.setRemote('https://<ENV_ID>.service.tcloudbase.com/drama-dm');
+await window.Drama.remotePing();
+// { ok: true, ms: 1834, source: 'llm', say: '……' }
+window.Drama.setRemote('');   // 关掉，回纯本地
 ```
 
+地址存 `localStorage['yhj_drama_remote']`，设一次持久，鸿蒙 HAP 里换地址不必重新打包。
 云函数在 `cloudfunctions/drama-dm/`，清单与部署命令见
 `docs/云端准备-剧本杀AI.md`。断网或报错会自动退回本地原文。
 
