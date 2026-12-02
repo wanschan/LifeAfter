@@ -4,6 +4,58 @@
 
 ---
 
+## 26w48d
+
+**发布日期**：2026-11-26（第 48 周 · 周四）
+**版本类型**：云端 DM 接入便利性
+
+### 新增
+
+- **`Drama.setRemote(url)` 会落盘**。地址存进 `localStorage`（键名
+  `yhj_drama_remote`），设一次就持久，刷新、重开 App 都还在。
+  传 `setRemote(url, false)` 只改内存不落盘，用于临时试一个地址。
+  鸿蒙 HAP 里同样生效，所以换云端地址不需要重新打包。
+- **`Drama.remotePing()`**。一条命令自检云端：能不能连上、往返多少毫秒、
+  走的是 `llm` 还是 `fallback`、返回的第一句话是什么。
+
+  ```js
+  await window.Drama.remotePing();
+  // { ok: true, ms: 1834, source: 'llm', say: '……' }
+  // { ok: false, ms: 8, reason: 'Failed to fetch' }
+  ```
+
+  以前的验证方式是「进剧本、打一句话、看气泡有没有变」；现在不进游戏也能测。
+
+### 实测
+
+| 场景 | 结果 |
+|---|---|
+| `setRemote('http://127.0.0.1:8124')` | 写入成功，`localStorage` 同步 |
+| `remotePing()` 打本地 mock | `ok:true, ms:7, source:'llm'` |
+| 刷新页面 | 地址保留，`Drama.remote()` 仍返回该地址 |
+| `remotePing()` 打不存在的端口 | `ok:false, ms:8, reason:'Failed to fetch'` |
+| `setRemote('')` | 地址清空，`localStorage` 键被删 |
+
+云端不可达时 `remotePing()` 只返回 `ok:false`，不影响游戏，游戏内照样降级到本地原文。
+
+### 构建
+
+- HAP `1.2.1`（versionCode `1000003`）：4,745,185 bytes / 4.53 MB，
+  md5 前 12 位 `3761d0639e1a`。
+- 自包含 `rawfile/index.html` 4.49 MB，已确认含 `yhj_drama_remote` / `remotePing`。
+- 编译命令（本机 `wmic.exe` 在安全策略黑名单里，hvigor 探测 locale 会崩，
+  用 `D:\temp\fakebin\wmic.cmd` 占位顶上）：
+
+  ```bash
+  export DEVECO_SDK_HOME="D:/Huawei/DevEco Studio/sdk"
+  export PATH="/d/temp/fakebin:$PATH"
+  "D:/Huawei/DevEco Studio/tools/node/node.exe" \
+    "D:/Huawei/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
+    assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+  ```
+
+---
+
 ## 26w48c
 
 **发布日期**：2026-11-26（第 48 周 · 周四）

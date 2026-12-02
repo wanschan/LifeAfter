@@ -4802,7 +4802,11 @@ window.DRAMA_SCRIPTS = {
      换个说法。判定、线索、幕次、结局始终在本地/脚本骨架里，模型改不动。
         Drama.setRemote('https://<env>.service.tcloudbase.com/drama-dm')
      ============================================================ */
+  var REMOTE_KEY = 'yhj_drama_remote';
   var REMOTE = '';
+
+  /* 启动时读一次暂存的地址：改地址不用重新打包 HAP / 重新部署 Pages */
+  try { REMOTE = localStorage.getItem(REMOTE_KEY) || ''; } catch (e) { REMOTE = ''; }
 
   function remoteAsk(payload) {
     return new Promise(function (resolve, reject) {
@@ -5062,8 +5066,35 @@ window.DRAMA_SCRIPTS = {
     ask: submit,
     state: function () { return S; },
     scripts: function () { return window.DRAMA_SCRIPTS || {}; },
-    setRemote: function (url) { REMOTE = String(url || ''); return REMOTE; },
-    remote: function () { return REMOTE; }
+    setRemote: function (url, persist) {
+      REMOTE = String(url || '').trim();
+      if (persist !== false) {
+        try {
+          if (REMOTE) localStorage.setItem(REMOTE_KEY, REMOTE);
+          else localStorage.removeItem(REMOTE_KEY);
+        } catch (e) { /* 隐私模式忽略 */ }
+      }
+      return REMOTE;
+    },
+    remote: function () { return REMOTE; },
+    remotePing: function () {
+      if (!REMOTE) return Promise.resolve({ ok: false, reason: 'remote off' });
+      var t0 = Date.now();
+      return remoteAsk({
+        scriptId: 'ping', actId: 'ping', text: 'ping',
+        action: { who: 'narrator', say: '自检：云函数可达。' },
+        npcs: {}, got: []
+      }).then(function (res) {
+        return {
+          ok: true,
+          ms: Date.now() - t0,
+          source: (res && res.source) || 'unknown',
+          say: (res && res.say) || ''
+        };
+      }).catch(function (e) {
+        return { ok: false, ms: Date.now() - t0, reason: String(e && e.message || e) };
+      });
+    }
   };
 })();
 

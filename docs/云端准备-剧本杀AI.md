@@ -113,14 +113,27 @@ Invoke-RestMethod -Uri 'https://<ENV_ID>.service.tcloudbase.com/drama-dm' `
 
 ## 五、前端怎么打开
 
-网页版在控制台里执行一次，或者写进自己的启动脚本：
+地址会存进 `localStorage`（键名 `yhj_drama_remote`），**设一次就持久**，
+不用每次启动都写、也不用为了换地址重新打 HAP。
+
+网页版在浏览器控制台执行一次：
 
 ```js
+// 打开云端改写
 window.Drama.setRemote('https://<ENV_ID>.service.tcloudbase.com/drama-dm');
+
+// 自检：能不能连上、延迟多少、走的是 llm 还是 fallback
+await window.Drama.remotePing();
+// { ok: true, ms: 1834, source: 'llm', say: '...' }
+
+// 关掉，回到纯本地规则（同时清掉暂存）
+window.Drama.setRemote('');
 ```
 
-鸿蒙版要改 `entry/src/main/resources/rawfile/index.html` 的源头
-（也就是 `index.html`），在 `drama.js` 之后加一段：
+`setRemote(url, false)` 只改内存不落盘，用于临时试一个地址。
+
+鸿蒙版没有控制台，所以走「写进源头再打包」这条路：改 `index.html`，
+在 `drama.js` 之后加一段：
 
 ```html
 <script>
@@ -130,9 +143,10 @@ window.Drama.setRemote('https://<ENV_ID>.service.tcloudbase.com/drama-dm');
 ```
 
 然后重跑 `python scripts/build_harmony_html.py` + 重新编译 HAP。
+打包后的 HAP 里同样能持久保存地址，只是首次需要靠这个脚本块写进去。
 
-`Drama.remote()` 返回当前地址，`Drama.setRemote('')` 就是关掉。
-云端挂了、断网了、key 过期了，全部自动退回本地原文，不会玩不下去。
+`Drama.remote()` 返回当前地址。云端挂了、断网了、key 过期了，
+全部自动退回本地原文，不会玩不下去。
 
 ---
 
