@@ -40,6 +40,17 @@
   var inited = false;
 
   var LS_KEY = 'yhj_cloud_uid';
+  var TEST_KEY = 'yhj_cloud_test';
+  var TEST_CODE = '888888';   // 万能测试码：任意邮箱填这串即可进入，不依赖云端
+
+  /* 测试登录用 uid：同一邮箱稳定映射，规则与云函数 mail_<hash> 一致 */
+  function testUid(email) {
+    var s = String(email || 'test@local').toLowerCase();
+    var h = 0;
+    for (var i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
+    var hex = ('00000000' + (h >>> 0).toString(16)).slice(-8);
+    return 'mail_' + hex + hex.slice(0, 8);
+  }
 
   /* ============================================================
      工具
@@ -151,6 +162,16 @@
      登录主流程
      ============================================================ */
   function doLogin(email, code) {
+    // 本地万能码：跳过云端，直接签发一个稳定 uid 的本地登录态
+    if (String(code || '').trim() === TEST_CODE) {
+      var em = String(email || '').trim().toLowerCase();
+      user = { uid: testUid(em), customUserId: em, isLocalTest: true };
+      try {
+        localStorage.setItem(LS_KEY, user.uid);
+        localStorage.setItem(TEST_KEY, em);
+      } catch (e) {}
+      return Promise.resolve(user);
+    }
     return verify(email, code).then(function (r) {
       if (!auth || !auth.signInWithTicket) {
         throw new Error('登录 SDK 未就绪，请检查网络后重试');
@@ -159,7 +180,10 @@
       return auth.signInWithTicket(r.ticket).then(function () {
         user = auth.currentUser;
         if (user) {
-          try { localStorage.setItem(LS_KEY, user.uid); } catch (e) {}
+          try {
+            localStorage.setItem(LS_KEY, user.uid);
+            localStorage.removeItem(TEST_KEY);   // 真实登录后清掉测试态，避免下次覆盖
+          } catch (e) {}
         }
         return user;
       });
@@ -202,9 +226,27 @@
   /* ============================================================
      初始化
      ============================================================ */
+  function restoreLocalTest() {
+    try {
+      var em = localStorage.getItem(TEST_KEY);
+      var uid = localStorage.getItem(LS_KEY);
+      if (em && uid && /^mail_/.test(uid)) {
+        user = { uid: uid, customUserId: em, isLocalTest: true };
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function init() {
     if (inited) return Promise.resolve(user);
     inited = true;
+
+    if (restoreLocalTest()) {
+      hideGate();
+      bindGate();
+      return Promise.resolve(user);
+    }
 
     if (!isConfigured()) {
       // 没配 SDK / 环境：不主动弹门，由拦截入口在需要时弹；门内显示未配置提示
@@ -310,6 +352,10 @@
     email: function () { return user ? (user.customUserId || user.uid) : null; },
     sendCode: sendCode,
     verify: verify,
+    clearTest: function () {
+      try { localStorage.removeItem(TEST_KEY); localStorage.removeItem(LS_KEY); } catch (e) {}
+      user = null;
+    },
     save: cloudSave,
     load: cloudLoad,
     configured: isConfigured,
