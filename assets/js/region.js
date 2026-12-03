@@ -254,6 +254,19 @@
           if (note) note.textContent = '这一处还在写。先玩《西下城区》。';
           return;
         }
+        // 必须登录：未登录先弹登录门，登录成功后再进剧本
+        if (window.Cloud && !window.Cloud.isLoggedIn()) {
+          var gate = document.getElementById('scr-login');
+          if (gate) {
+            gate.classList.add('on');
+            gate.dataset.gateReturn = 'drama:' + d.id;
+            gate.addEventListener('cloud:login', function onLogin() {
+              gate.removeEventListener('cloud:login', onLogin);
+              if (window.Drama) window.Drama.start(d.id);
+            }, { once: true });
+            return;
+          }
+        }
         if (window.Drama) window.Drama.start(d.id);
       });
     }

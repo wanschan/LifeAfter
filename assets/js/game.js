@@ -746,6 +746,10 @@
     $('#tap-hint').classList.remove('on');
 
     show('scr-play');
+    if (window.Interact) {
+      window.Interact.setTorch(!!(S.flags && S.flags.torchOn));
+      window.Interact.clear();
+    }
     setPlayBg(n);
     updateHud(n);
     $('#choices').innerHTML = '';
@@ -785,10 +789,12 @@
     });
     wrap.classList.add('on');
     window.__avail = avail;
+    if (window.Interact) window.Interact.render(curNodeId, n, avail);
   }
 
   function pick(c) {
     if (typing) return;
+    if (window.Interact) window.Interact.clear();
     applyFx(c.fx);
     addItems(c.items);
     saveAuto();
@@ -798,6 +804,30 @@
     if (c.to.indexOf('e_') === 0) { setTimeout(() => showEnding(c.to), 260); return; }
     setNode(c.to);
   }
+
+  /* 给 interact.js 用的窄接口：剧情数值仍由本文件统一结算。 */
+  window.GameAPI = {
+    state: function () { return S; },
+    pick: function (c) { pick(c); },
+    setTorch: function (on) {
+      if (!S) return;
+      S.flags.torchOn = !!on;
+      saveAuto();
+    },
+    take: function (conf) {
+      if (!S || !conf) return;
+      applyFx(conf.fx);
+      if (conf.flag) S.flags[conf.flag] = true;
+      addItems(conf.items);
+      if (conf.say) {
+        const p = document.createElement('p');
+        p.className = 'ix-found';
+        p.textContent = conf.say;
+        $('#narr').appendChild(p);
+      }
+      saveAuto();
+    }
+  };
 
   /* ============================================================
      子地图
@@ -973,6 +1003,19 @@
     $$('#scr-title [data-act]').forEach(b => {
       b.addEventListener('click', () => {
         const a = b.dataset.act;
+        // 必须登录：所有进入游戏的动作先过登录门
+        if (window.Cloud && !window.Cloud.isLoggedIn()) {
+          const gate = document.getElementById('scr-login');
+          if (gate) {
+            gate.classList.add('on');
+            gate.dataset.gateReturn = 'title:' + a;
+            gate.addEventListener('cloud:login', function onLogin() {
+              gate.removeEventListener('cloud:login', onLogin);
+              b.click();
+            }, { once: true });
+            return;
+          }
+        }
         if (a === 'new') {
           startPrologue(() => { showMap(true); });
         }

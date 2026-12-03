@@ -10,6 +10,30 @@
 <div class="fx-grain" data-page-node-id="maqGzVWjEX0EB0LE18Ppjt"></div>
 <div class="fx-vignette" data-page-node-id="CbquYM8XhqOFI9JDsCTlYC"></div>
 
+<!-- ============ 登录门（必须登录才能玩） ============ -->
+<section class="screen" id="scr-login" data-state="email">
+  <div class="lg-bg"></div>
+  <div class="lg-inner">
+    <div class="lg-k">ACCOUNT · 云端账号</div>
+    <h2 class="lg-h">登录后进入废土</h2>
+    <p class="lg-sub">进度存在云端，换设备也能接着玩。</p>
+    <form class="lg-form" id="lg-form" autocomplete="off">
+      <label class="lg-field">
+        <span>邮箱</span>
+        <input id="lg-email" type="email" inputmode="email" placeholder="you@example.com" maxlength="80">
+      </label>
+      <label class="lg-field lg-field-code">
+        <span>验证码</span>
+        <input id="lg-code" type="text" inputmode="numeric" placeholder="6 位数字" maxlength="6">
+        <button class="lg-send" id="lg-send" type="button">获取验证码</button>
+      </label>
+      <div class="lg-msg" id="lg-msg"></div>
+      <button class="btn-primary lg-go" type="submit">登录并进入 <span class="ar">&#8594;</span></button>
+    </form>
+    <div class="lg-foot">登录即代表进度已同步至云端 · OMEGA CHRONICLE</div>
+  </div>
+</section>
+
 <!-- ============ 标题页 ============ -->
 <section class="screen" id="scr-title" data-page-node-id="fG1U80nQHEBpaLREjLB0UP">
   <div class="title-bg" style="background-image:url('assets/img/title-bg.webp')" data-page-node-id="9BkiazdmHubtBtIvRvKjJr"></div>
@@ -353,5 +377,13 @@
 <script src="assets/js/interact-data.js"></script>
 <script src="assets/js/interact.js"></script>
 <script src="assets/js/game.js"></script>
+<!-- 云端账号（cloudbase SDK + 登录/云存档桥）—— 必须登录才能玩 -->
+<script>
+  window.__CLOUD_ENV__ = '';
+  window.__CLOUD_AUTH_URL__ = '';
+</script>
+<script src="https://web.sdk.qcloud.com/tcb/cloudbase-js-sdk/1.7.0/cloudbase.full.js"></script>
+<script src="assets/js/cloud.js"></script>
+
 </body>
 </html>

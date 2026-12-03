@@ -607,6 +607,84 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .tap-hint.on{opacity:.75;animation:hintpulse 2.6s ease-in-out infinite}
 @keyframes hintpulse{0%,100%{opacity:.35}50%{opacity:.85}}
 
+/* ---------- 场景化交互：手电 / 热点 / 拾取 ---------- */
+.ix-scene{position:absolute;inset:0;z-index:5;pointer-events:none}
+.ix-torch{
+  --mx:50%;--my:50%;
+  position:absolute;inset:0;opacity:0;pointer-events:none;
+  transition:opacity .45s ease;
+  background:
+    radial-gradient(circle 190px at var(--mx) var(--my),rgba(255,241,199,.14) 0%,rgba(255,241,199,.06) 42%,rgba(255,241,199,0) 70%),
+    radial-gradient(circle 390px at var(--mx) var(--my),rgba(0,0,0,0) 0%,rgba(0,0,0,.28) 48%,rgba(0,0,0,.70) 100%);
+}
+#scr-play.torch-on .ix-torch{opacity:1}
+.ix-hotspots{position:absolute;inset:0;pointer-events:none}
+.ix-hotspot{
+  position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;padding:0;
+  border-radius:50%;pointer-events:auto;color:#e3c885;
+  opacity:0;transform:scale(.8);transition:opacity .35s,transform .35s;
+  z-index:2;
+}
+#scr-play.ix-scene-mode .ix-hotspot{opacity:.92;transform:none}
+.ix-hotspot.needs-light{opacity:0!important;pointer-events:none!important}
+#scr-play.torch-on .ix-hotspot.needs-light.lit{opacity:1!important;pointer-events:auto!important}
+.ix-dot{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(226,194,126,.78);border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,rgba(18,15,10,.85) 0%,rgba(18,15,10,.2) 60%,rgba(201,162,74,.06) 100%);
+  box-shadow:0 0 0 4px rgba(201,162,74,.08),0 0 18px rgba(201,162,74,.28);
+  animation:ixBreathe 2.8s ease-in-out infinite;
+}
+.ix-dot i{font-style:normal;font-size:9px;letter-spacing:.04em;line-height:1;color:#e8d3a1}
+.ix-hotspot:hover .ix-dot,.ix-hotspot:focus-visible .ix-dot{
+  border-color:#f0d89a;box-shadow:0 0 0 6px rgba(201,162,74,.12),0 0 26px rgba(226,194,126,.45);
+}
+.ix-line{
+  position:absolute;left:17px;top:17px;width:56px;height:1px;
+  background:linear-gradient(90deg,rgba(226,194,126,.85),rgba(226,194,126,.08));
+  transform-origin:0 50%;
+}
+.ix-cap{
+  position:absolute;left:calc(100% + 9px);top:17px;transform:translateY(-50%);
+  white-space:nowrap;padding:4px 9px;border:1px solid rgba(226,194,126,.24);
+  background:rgba(10,9,8,.82);font-family:var(--serif);font-size:12.5px;
+  letter-spacing:.1em;color:#d8c9a9;transition:.25s;
+}
+.ix-cap b{font-weight:400}
+.ix-hotspot:hover .ix-cap,.ix-hotspot:focus-visible .ix-cap{
+  border-color:rgba(240,216,154,.6);color:#f4e9d2;background:rgba(20,16,10,.94);
+}
+.dir-left .ix-line{transform:rotate(180deg)}
+.dir-left .ix-cap{left:auto;right:calc(100% + 9px);text-align:right}
+.dir-up .ix-line{transform:rotate(-90deg)}
+.dir-up .ix-cap{left:17px;top:auto;bottom:calc(100% + 9px);transform:translateX(-50%)}
+.dir-down .ix-line{transform:rotate(90deg)}
+.dir-down .ix-cap{left:17px;top:calc(100% + 9px);transform:translateX(-50%)}
+.ix-pick .ix-dot{border-color:rgba(220,156,80,.9);background:radial-gradient(circle at 50% 50%,rgba(42,26,12,.92) 0%,rgba(42,26,12,.25) 62%,rgba(220,156,80,.08) 100%)}
+.ix-pick .ix-cap{border-color:rgba(220,156,80,.38);color:#e7c698}
+@keyframes ixBreathe{0%,100%{opacity:.78;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+.ix-list-toggle{
+  position:absolute;right:clamp(18px,4vw,56px);bottom:22px;z-index:3;pointer-events:auto;
+  padding:6px 12px;border:1px solid rgba(201,162,74,.16);background:rgba(10,9,8,.78);
+  font-size:10px;letter-spacing:.17em;color:#8b8271;opacity:0;visibility:hidden;transition:.3s;
+}
+#scr-play.ix-scene-mode .ix-list-toggle{opacity:.75;visibility:visible}
+.ix-list-toggle:hover{color:var(--gold-2);border-color:rgba(201,162,74,.5)}
+#scr-play.ix-scene-mode .choices{display:none}
+#scr-play.ix-scene-mode.list-open .choices{
+  display:flex;position:fixed;left:50%;bottom:64px;transform:translateX(-50%);
+  width:min(620px,calc(100% - 40px));max-height:46vh;overflow-y:auto;
+  padding:14px 18px;background:rgba(10,9,8,.96);border:1px solid var(--line);z-index:8;
+}
+.narr p.ix-found{color:#e3c885;border-left:2px solid rgba(201,162,74,.4);padding-left:14px;font-size:15px}
+.ix-torch-btn.on{color:#f0d89a;border-color:rgba(226,194,126,.55);background:rgba(226,194,126,.08)}
+.ix-torch-btn b{font-weight:400;font-size:10px;opacity:.7}
+@media (max-width:720px){
+  .ix-line{width:38px}
+  .ix-cap{font-size:11.5px;padding:3px 7px}
+  .ix-list-toggle{bottom:16px;right:16px}
+}
+
 /* ============================================================
    子地图
    ============================================================ */
@@ -1486,6 +1564,51 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
   .jr-send{padding:12px 24px;font-size:13px}
 }
 
+/* ============================================================
+   登录门（必须登录才能玩）
+   ============================================================ */
+#scr-login{display:flex;align-items:center;justify-content:center;z-index:60}
+#scr-login .lg-bg{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(1200px 700px at 50% -10%,rgba(120,90,40,.22),transparent 60%),
+    linear-gradient(180deg,#0c0a08,#080706);
+}
+.lg-inner{
+  position:relative;z-index:2;width:min(420px,calc(100vw - 40px));
+  padding:34px 30px 28px;border:1px solid rgba(190,150,80,.25);
+  background:linear-gradient(180deg,rgba(24,20,15,.92),rgba(14,12,10,.92));
+  box-shadow:0 20px 60px rgba(0,0,0,.6);
+}
+.lg-k{
+  font-size:11px;letter-spacing:.4em;color:#8a744e;margin-bottom:14px;
+  text-transform:uppercase;
+}
+.lg-h{font-size:24px;font-weight:600;letter-spacing:.04em;margin:0 0 8px;color:#e8ddc8}
+.lg-sub{font-size:13px;color:#8a7f6c;margin:0 0 26px;line-height:1.6}
+.lg-form{display:flex;flex-direction:column;gap:16px}
+.lg-field{display:flex;flex-direction:column;gap:7px}
+.lg-field>span{font-size:12px;color:#a99a80;letter-spacing:.12em}
+.lg-field input{
+  height:44px;padding:0 14px;font-size:15px;color:#efe6d2;
+  background:#0a0908;border:1px solid rgba(190,150,80,.3);outline:none;
+}
+.lg-field input:focus{border-color:rgba(220,180,100,.7)}
+.lg-field-code{position:relative}
+.lg-field-code input{padding-right:110px}
+.lg-send{
+  position:absolute;right:6px;bottom:6px;height:32px;padding:0 12px;
+  font-size:12px;color:#d9c8a4;background:#1c1812;
+  border:1px solid rgba(190,150,80,.35);cursor:pointer;letter-spacing:.06em;
+}
+.lg-send:disabled{opacity:.45;cursor:default}
+.lg-msg{min-height:18px;font-size:12.5px;color:#9a8f78;line-height:1.5}
+.lg-msg.err{color:#d08272}
+.lg-go{width:100%;height:48px;font-size:15px;letter-spacing:.1em}
+.lg-foot{
+  margin-top:22px;text-align:center;font-size:11px;color:#5f5648;letter-spacing:.12em;
+}
+
 </style>
 <style>
 /* ---- 鸿蒙 ArkWeb 专用瘦身（由 build_harmony_html.py 注入）----
@@ -1506,6 +1629,30 @@ window.__HM_NO_XFADE = true;
 <body data-page-node-id="PF3LGAjOzP4e3W1f8bP60N">
 <div class="fx-grain" data-page-node-id="maqGzVWjEX0EB0LE18Ppjt"></div>
 <div class="fx-vignette" data-page-node-id="CbquYM8XhqOFI9JDsCTlYC"></div>
+
+<!-- ============ 登录门（必须登录才能玩） ============ -->
+<section class="screen" id="scr-login" data-state="email">
+  <div class="lg-bg"></div>
+  <div class="lg-inner">
+    <div class="lg-k">ACCOUNT · 云端账号</div>
+    <h2 class="lg-h">登录后进入废土</h2>
+    <p class="lg-sub">进度存在云端，换设备也能接着玩。</p>
+    <form class="lg-form" id="lg-form" autocomplete="off">
+      <label class="lg-field">
+        <span>邮箱</span>
+        <input id="lg-email" type="email" inputmode="email" placeholder="you@example.com" maxlength="80">
+      </label>
+      <label class="lg-field lg-field-code">
+        <span>验证码</span>
+        <input id="lg-code" type="text" inputmode="numeric" placeholder="6 位数字" maxlength="6">
+        <button class="lg-send" id="lg-send" type="button">获取验证码</button>
+      </label>
+      <div class="lg-msg" id="lg-msg"></div>
+      <button class="btn-primary lg-go" type="submit">登录并进入 <span class="ar">&#8594;</span></button>
+    </form>
+    <div class="lg-foot">登录即代表进度已同步至云端 · OMEGA CHRONICLE</div>
+  </div>
+</section>
 
 <!-- ============ 标题页 ============ -->
 <section class="screen" id="scr-title" data-page-node-id="fG1U80nQHEBpaLREjLB0UP">
@@ -1763,6 +1910,12 @@ window.__HM_NO_XFADE = true;
 <section class="screen" id="scr-play" data-page-node-id="OLA9EYkJGCvFtQohrrJnyU">
   <div class="play-bg" id="play-bg" data-page-node-id="zYitwPgAHloy3muX6hUGsj"><i class="pb-layer"></i><i class="pb-layer"></i></div>
 
+  <div class="ix-scene" id="ix-scene">
+    <div class="ix-torch" id="ix-torch" aria-hidden="true"></div>
+    <div class="ix-hotspots" id="ix-hotspots"></div>
+    <button class="ix-list-toggle" id="ix-list-toggle" type="button">文字选项</button>
+  </div>
+
   <header class="hud" data-page-node-id="yHpwQecAPou2kgECvl3ZOI">
     <div class="hud-left" data-page-node-id="YUJpLEdEhhbptdtEmvXOba">
       <span class="hud-place" id="hud-place" data-page-node-id="GKd0ZEn6ecX6NPngUu9Doz">七道调车场</span>
@@ -1770,6 +1923,7 @@ window.__HM_NO_XFADE = true;
     </div>
     <div class="hud-stats" id="hud-stats" data-page-node-id="U6uMW0esR5NS9DBvwzxnIW"></div>
     <div class="hud-right" data-page-node-id="l6BcjInoQFMq7MMdVfzBpG">
+      <button class="mini ix-torch-btn" id="ix-torch-btn" type="button" aria-pressed="false">手电 <b id="ix-torch-state">关</b></button>
       <button class="mini" data-act="journal" data-page-node-id="46u2Z7pbcKUOJ3cJg1zLhj">档案</button>
       <button class="mini" data-act="places" data-page-node-id="PX8r0z1mxs9bmBZNUY3h2y">地图</button>
       <button class="mini" data-act="save" data-page-node-id="6GEPrwFaTcssRFGTdAGjHp">存档</button>
@@ -1880,8 +2034,11 @@ clouds:["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAA2W
   let frameN = 0;
   const clock = { t: 0, last: 0 };
 
-  const cam = { theta: -0.28, phi: 0.95, radius: 2700, tx: -160, ty: 40, tz: 180 };
-  const goal = { theta: -0.28, phi: 0.95, radius: 2700, tx: -160, ty: 40, tz: 180 };
+  /* 初始取景：西陆平原居中、北陆高原在左、孤山在右上、南印洲在下方。
+     参数由 1920×1050 视口的四个地标落点反算得到，宽屏基准见 homeView()。 */
+  const HOME_WIDE = { theta: -2.6761, phi: 0.9397, radius: 2515, tx: -347, ty: 40, tz: -122 };
+  const cam = Object.assign({}, HOME_WIDE);
+  const goal = Object.assign({}, HOME_WIDE);
   let dragging = false;
   let dragMoved = false;
   let lastX = 0, lastY = 0;
@@ -1925,6 +2082,7 @@ clouds:["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAA2W
     buildLights();
     buildClouds();
     resize();
+    Object.assign(cam, goal);   // 首帧直接落在初始取景，不做一次入场飞行
     bindInput();
     syncMarkers();
     loop();
@@ -2220,33 +2378,14 @@ clouds:["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAA2W
     const h = (wrapEl && wrapEl.clientHeight) || window.innerHeight;
     return w / h;
   }
-  function baseRadius() {
+  /* 宽屏基准是反算出来的截图机位；窄屏沿用原来的位移/距离分档，
+     只把基准整体换掉，四境地标在小屏上仍然完整入画。 */
+  function homeView() {
     const a = aspect();
-    if (a < 0.62) return 3500;
-    if (a < 0.85) return 3400;
-    if (a < 1.2) return 2950;
-    return 2700;
-  }
-  function basePhi() {
-    const a = aspect();
-    if (a < 0.62) return 0.84;
-    if (a < 0.85) return 0.84;
-    if (a < 1.2) return 0.92;
-    return 0.95;
-  }
-  function baseTx() {
-    const a = aspect();
-    if (a < 0.62) return -460;
-    if (a < 0.85) return -460;
-    if (a < 1.2) return -300;
-    return -160;
-  }
-  function baseTz() {
-    const a = aspect();
-    if (a < 0.62) return -100;
-    if (a < 0.85) return -60;
-    if (a < 1.2) return 240;
-    return 180;
+    if (a < 0.62) return { theta: -2.6761, phi: 0.84, radius: 3260, tx: -647, ty: 40, tz: -402 };
+    if (a < 0.85) return { theta: -2.6761, phi: 0.84, radius: 3170, tx: -647, ty: 40, tz: -362 };
+    if (a < 1.2) return { theta: -2.6761, phi: 0.92, radius: 2750, tx: -487, ty: 40, tz: -62 };
+    return Object.assign({}, HOME_WIDE);
   }
 
   function resize() {
@@ -2257,10 +2396,7 @@ clouds:["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAA2W
     camera.aspect = w / h;
     camera.fov = w / h < 0.9 ? 54 : 38;
     camera.updateProjectionMatrix();
-    if (!pinned) {
-      goal.radius = baseRadius(); goal.phi = basePhi();
-      goal.tx = baseTx(); goal.tz = baseTz();
-    }
+    if (!pinned) Object.assign(goal, homeView());
   }
 
   /* ---------- 对外 ---------- */
@@ -2277,8 +2413,7 @@ clouds:["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAA2W
   }
 
   function reset() {
-    goal.theta = -0.28; goal.phi = basePhi(); goal.radius = baseRadius();
-    goal.tx = baseTx(); goal.ty = 40; goal.tz = baseTz();
+    Object.assign(goal, homeView());
     pinned = null;
     markerEls.forEach(o => o.el.classList.remove('pinned'));
   }
@@ -4248,6 +4383,19 @@ var SCENE_IMGS = {
           if (note) note.textContent = '这一处还在写。先玩《西下城区》。';
           return;
         }
+        // 必须登录：未登录先弹登录门，登录成功后再进剧本
+        if (window.Cloud && !window.Cloud.isLoggedIn()) {
+          var gate = document.getElementById('scr-login');
+          if (gate) {
+            gate.classList.add('on');
+            gate.dataset.gateReturn = 'drama:' + d.id;
+            gate.addEventListener('cloud:login', function onLogin() {
+              gate.removeEventListener('cloud:login', onLogin);
+              if (window.Drama) window.Drama.start(d.id);
+            }, { once: true });
+            return;
+          }
+        }
         if (window.Drama) window.Drama.start(d.id);
       });
     }
@@ -4937,13 +5085,17 @@ window.DRAMA_SCRIPTS = {
   }
 
   /* ============================================================
-     存档
+     存档（本地 + 云端双写；云端失败静默回退本地）
      ============================================================ */
   function save() {
     if (!S) return;
     try {
       localStorage.setItem(SAVE_PREFIX + S.scriptId, JSON.stringify(S));
     } catch (e) { /* 隐私模式下会失败，忽略 */ }
+    // 云端桥（由 cloud.js 挂载）：异步推送，不阻塞判定
+    if (window.Cloud && window.Cloud.save) {
+      try { window.Cloud.save(S.scriptId, S); } catch (e) { /* ignore */ }
+    }
   }
 
   function load(scriptId) {
@@ -4951,6 +5103,14 @@ window.DRAMA_SCRIPTS = {
       var raw = localStorage.getItem(SAVE_PREFIX + scriptId);
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
+  }
+
+  /* 云端读档：返回 Promise<state|null>；没登录 / 没配云端时返回 null */
+  function loadCloud(scriptId) {
+    if (window.Cloud && window.Cloud.load) {
+      return Promise.resolve(window.Cloud.load(scriptId)).catch(function () { return null; });
+    }
+    return Promise.resolve(null);
   }
 
   /* ============================================================
@@ -4964,46 +5124,55 @@ window.DRAMA_SCRIPTS = {
     }
     SC = sc;
 
-    var saved = fresh ? null : load(scriptId);
-    S = null;
-    if (saved && saved.act && sc.acts[saved.act] && !saved.over) {
-      S = saved;
-    }
-    if (!S) {
-      S = {
-        scriptId: scriptId,
-        act: Object.keys(sc.acts)[0],
-        clues: [],
-        done: [],
-        over: false,
-        ending: null
-      };
-    }
+    // 云端优先：登录后从云端拉存档，命中就用远端的；否则退回本地
+    var cloudSaved = null;
+    var proceed = function () {
+      var saved = fresh ? null : (cloudSaved || load(scriptId));
+      S = null;
+      if (saved && saved.act && sc.acts[saved.act] && !saved.over) {
+        S = saved;
+      }
+      if (!S) {
+        S = {
+          scriptId: scriptId,
+          act: Object.keys(sc.acts)[0],
+          clues: [],
+          done: [],
+          over: false,
+          ending: null
+        };
+      }
 
-    clearFlow();
-    closePanel();
-    showScreen('scr-script');
-    var form = $('#jr-form');
-    if (form) form.style.display = '';
-    var title = $('#jr-title');
-    if (title) title.textContent = sc.full || sc.title;
+      clearFlow();
+      closePanel();
+      showScreen('scr-script');
+      var form = $('#jr-form');
+      if (form) form.style.display = '';
+      var title = $('#jr-title');
+      if (title) title.textContent = sc.full || sc.title;
 
-    updateHud();
+      updateHud();
 
-    if (S.done.length === 0) {
-      (sc.prologue || []).forEach(pushMsg);
-      var a1 = sc.acts[S.act];
-      (a1.intro || []).forEach(pushMsg);
-    } else {
-      pushMsg({ who: 'narrator', say: '（接着上一次。）' });
-      var act = sc.acts[S.act];
-      if (act) (act.intro || []).forEach(pushMsg);
-      pushMsg({
-        who: 'narrator',
-        say: '你已经拿到 ' + S.clues.length + ' 条线索。想从头再来，输入「重开」。'
-      });
-    }
-    save();
+      if (S.done.length === 0) {
+        (sc.prologue || []).forEach(pushMsg);
+        var a1 = sc.acts[S.act];
+        (a1.intro || []).forEach(pushMsg);
+      } else {
+        pushMsg({ who: 'narrator', say: '（接着上一次。）' });
+        var act = sc.acts[S.act];
+        if (act) (act.intro || []).forEach(pushMsg);
+        pushMsg({
+          who: 'narrator',
+          say: '你已经拿到 ' + S.clues.length + ' 条线索。想从头再来，输入「重开」。'
+        });
+      }
+      save();
+    };
+
+    loadCloud(scriptId).then(function (c) {
+      cloudSaved = c;
+      proceed();
+    });
   }
 
   function exit() {
@@ -5096,6 +5265,499 @@ window.DRAMA_SCRIPTS = {
       });
     }
   };
+})();
+
+</script>
+<script>
+/* ============================================================
+   余烬纪 · interact-data.js
+   场景化热点数据
+   ------------------------------------------------------------
+   choice 用选项原文精确匹配 NODES[id].choices[].t；
+   take 是不走剧情跳转的拾取动作，效果经 GameAPI.take 落盘。
+   没有手写热点的节点由 interact.js 的通用布局接住。
+   x / y 是相对 #scr-play 的百分比，dir 控制引线方向。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  window.INTERACT_NODES = {
+    q01: {
+      hotspots: [
+        {
+          id: 'barrel', kind: 'pick', label: '拾起汽油桶', x: 24, y: 72, dir: 'up', light: true,
+          take: {
+            flag: 'gotBarrel',
+            items: ['汽油桶 · 20L'],
+            fx: { sup: 12 },
+            say: '你在草窠里摸到一只沉甸甸的柴油桶，桶身上还留着半截结霜的标签。桶盖拧得很紧，至少还有二十升。'
+          }
+        },
+        { choice: '去信号房看看那盏灯', label: '信号房', x: 44, y: 17, dir: 'up' },
+        { choice: '爬上水塔，先看清整个场子', label: '水塔', x: 78, y: 28, dir: 'right' },
+        { choice: '不看了，沿九号道撤出去', label: '九号道', x: 13, y: 56, dir: 'left' }
+      ]
+    },
+
+    q02_signal: {
+      hotspots: [
+        { choice: '把纸条折好，收进口袋', label: '收起纸条', x: 33, y: 29, dir: 'right', light: true },
+        { choice: '顺着铜线，找是谁点的灯', label: '顺着铜线', x: 34, y: 78, dir: 'right' }
+      ]
+    },
+
+    q02b_relay: {
+      hotspots: [
+        { choice: '抬头，看向第七道', label: '看向第七道', x: 94, y: 58, dir: 'left' }
+      ]
+    },
+
+    q02_tower: {
+      hotspots: [
+        { choice: '数车厢，看清车厢编号', label: '数车厢', x: 24, y: 32, dir: 'right' },
+        { choice: '立刻下塔，凑近轨道', label: '下塔', x: 76, y: 70, dir: 'right' }
+      ]
+    },
+
+    q02b_count: {
+      hotspots: [
+        { choice: '下塔，走近它', label: '走近它', x: 24, y: 34, dir: 'right' }
+      ]
+    },
+
+    q02_leave: {
+      hotspots: [
+        { choice: '趴进草里，让它过去', label: '伏进草里', x: 18, y: 76, dir: 'right' },
+        { choice: '站着不动，看清楚它', label: '站着别动', x: 82, y: 52, dir: 'left' }
+      ]
+    },
+
+    q03_grass: {
+      hotspots: [
+        { choice: '继续趴着，等它停稳', label: '等它停稳', x: 50, y: 30, dir: 'up' }
+      ]
+    },
+
+    q03_train: {
+      hotspots: [
+        { choice: '上车。你已经追了它五天', label: '上车', x: 50, y: 47, dir: 'down' },
+        { choice: '绕到驾驶室，先看是谁在开它', label: '驾驶室', x: 20, y: 34, dir: 'left' },
+        { choice: '退进草丛，等它下一次动', label: '退进草丛', x: 82, y: 74, dir: 'right' }
+      ]
+    },
+
+    q04_board: {
+      hotspots: [
+        { choice: '抽掉离你最近的那根软管', label: '抽掉软管', x: 34, y: 65, dir: 'right' },
+        { choice: '只拿走那张铜车票', label: '铜车票', x: 50, y: 32, dir: 'up' },
+        { choice: '掀开帆布，看清他们的脸', label: '掀开帆布', x: 76, y: 48, dir: 'right' }
+      ]
+    },
+
+    q05_pull: {
+      hotspots: [
+        { choice: '跳车', label: '跳车', x: 16, y: 25, dir: 'left' },
+        { choice: '站着，看他走过来', label: '站着', x: 50, y: 23, dir: 'up' }
+      ]
+    },
+
+    q05_ticket: {
+      hotspots: [
+        { choice: '把两张票都攥紧，往车门退', label: '往车门退', x: 50, y: 23, dir: 'up' },
+        { choice: '举起铜票，让他看见', label: '举起铜票', x: 50, y: 50, dir: 'down' }
+      ]
+    },
+
+    q05_face: {
+      hotspots: [
+        { choice: '回头', label: '回头', x: 50, y: 24, dir: 'up' }
+      ]
+    },
+
+    q04_cab: {
+      hotspots: [
+        { choice: '收起记录纸带', label: '纸带', x: 50, y: 38, dir: 'up' },
+        { choice: '穿上白雨衣', label: '白雨衣', x: 20, y: 62, dir: 'left' },
+        { choice: '什么都不拿，去看车厢', label: '去车厢', x: 80, y: 62, dir: 'right' }
+      ]
+    },
+
+    q05_record: {
+      hotspots: [
+        { choice: '从另一侧车门下车，钻进草丛', label: '另一个车门', x: 18, y: 58, dir: 'left' },
+        { choice: '留在驾驶室，看他们要干什么', label: '留在驾驶室', x: 78, y: 42, dir: 'right' }
+      ]
+    },
+
+    q05_coat: {
+      hotspots: [
+        { choice: '跟着他们，装作在检查', label: '跟着他们', x: 50, y: 42, dir: 'up' },
+        { choice: '趁机下车', label: '趁机下车', x: 18, y: 66, dir: 'left' }
+      ]
+    },
+
+    q06_face: {
+      hotspots: [
+        { choice: '「你叫什么。」', label: '问名字', x: 50, y: 32, dir: 'up' },
+        { choice: '「他们还算活着吗。」', label: '问他们还活着吗', x: 82, y: 58, dir: 'right' },
+        { choice: '下车。有些问题今晚问不完', label: '下车', x: 18, y: 68, dir: 'left' }
+      ]
+    },
+
+    q06_name: {
+      hotspots: [
+        { choice: '「缺的那个人，是不是我？」', label: '问缺员', x: 50, y: 33, dir: 'up' },
+        { choice: '转身下车', label: '转身下车', x: 82, y: 70, dir: 'right' }
+      ]
+    },
+
+    q06_show: {
+      hotspots: [
+        { choice: '接过纸条', label: '接过纸条', x: 50, y: 50, dir: 'down' }
+      ]
+    },
+
+    k01: {
+      hotspots: [
+        { choice: '去锈秤交易所，交欠下的路税', label: '锈秤交易所', x: 22, y: 62, dir: 'left' },
+        { choice: '先看悬赏板', label: '悬赏板', x: 80, y: 60, dir: 'right' },
+        { choice: '去找角落里那个举牌子的老太太', label: '老太太', x: 50, y: 30, dir: 'up' }
+      ]
+    },
+
+    k02_tax: {
+      hotspots: [
+        { choice: '把身上的物资全推过去', label: '过秤', x: 50, y: 62, dir: 'down' },
+        { choice: '「我先考虑一下。」', label: '先考虑', x: 22, y: 40, dir: 'left' },
+        { choice: '「签字是签给谁？」', label: '问签字', x: 80, y: 40, dir: 'right' }
+      ]
+    },
+
+    k03_old: {
+      hotspots: [
+        { choice: '「他……五天前死了。」', label: '告诉他', x: 34, y: 46, dir: 'left' },
+        { choice: '「我认识他。他还活着。」', label: '说他活着', x: 76, y: 54, dir: 'right' },
+        { choice: '蹲下来，问她信上写了什么', label: '问信', x: 50, y: 76, dir: 'down' }
+      ]
+    },
+
+    k04_kelan: {
+      hotspots: [
+        { choice: '签字接班', label: '签字', x: 50, y: 62, dir: 'down' },
+        { choice: '写报告：我要真相被记录', label: '写报告', x: 22, y: 42, dir: 'left' },
+        { choice: '「我要先弄明白这列车是什么。」', label: '先问清楚', x: 80, y: 42, dir: 'right' }
+      ]
+    },
+
+    y01: {
+      hotspots: [
+        { choice: '走过去', label: '走过去', x: 50, y: 32, dir: 'up' },
+        { choice: '先看看别的摊位', label: '看摊位', x: 80, y: 58, dir: 'right' }
+      ]
+    },
+
+    s01: {
+      hotspots: [
+        { choice: '贴着另一侧墙往里走', label: '贴墙往里', x: 78, y: 44, dir: 'right' },
+        { choice: '先用手电扫一遍墙上的茧', label: '扫墙上的茧', x: 24, y: 44, dir: 'left', light: true }
+      ]
+    },
+
+    s02_scan: {
+      hotspots: [
+        { choice: '顺着他指的方向走', label: '顺着手指', x: 50, y: 38, dir: 'up' },
+        { choice: '关掉手电，摸黑过去', label: '关手电', x: 78, y: 62, dir: 'right' }
+      ]
+    },
+
+    s02_walk: {
+      hotspots: [
+        { choice: '捡起枪，继续走', label: '捡枪', x: 50, y: 72, dir: 'down', light: true },
+        { choice: '越过它，不停', label: '越过它', x: 80, y: 42, dir: 'right' }
+      ]
+    }
+  };
+
+  /* 通用布局：按选项顺序把热点钉在画面四周，绝不压住中间的正文。 */
+  window.INTERACT_SLOTS = [
+    { x: 17, y: 32, dir: 'right' },
+    { x: 83, y: 32, dir: 'left' },
+    { x: 17, y: 72, dir: 'right' },
+    { x: 83, y: 72, dir: 'left' },
+    { x: 50, y: 84, dir: 'up' },
+    { x: 50, y: 18, dir: 'down' }
+  ];
+})();
+
+</script>
+<script>
+/* ============================================================
+   余烬纪 · interact.js
+   场景化交互层：手电筒 / 热点 / 拾取
+   ------------------------------------------------------------
+   依赖：interact-data.js（热点表）、game.js（GameAPI）。
+   本文件只碰 DOM 与视觉，剧情数值一律走 GameAPI。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var BEAM = 190;
+  var ready = false;
+  var torch = false;
+  var raf = 0;
+  var cur = { x: 0, y: 0 };
+  var tgt = { x: 0, y: 0 };
+  var nodes = [];
+
+  var play, layer, overlay, box, torchBtn, torchState, listBtn;
+
+  function $(s, r) { return (r || document).querySelector(s); }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function short(t) {
+    var s = String(t || '').replace(/^「/, '').replace(/」$/, '');
+    return s.length > 9 ? s.slice(0, 8) + '…' : s;
+  }
+
+  function init() {
+    if (ready) return;
+    play = $('#scr-play');
+    layer = $('#ix-scene');
+    overlay = $('#ix-torch');
+    box = $('#ix-hotspots');
+    torchBtn = $('#ix-torch-btn');
+    torchState = $('#ix-torch-state');
+    listBtn = $('#ix-list-toggle');
+    if (!play || !box || !overlay) return;
+    ready = true;
+
+    var r = play.getBoundingClientRect();
+    cur.x = tgt.x = r.width / 2;
+    cur.y = tgt.y = r.height / 2;
+    paintPointer();
+
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('pointerdown', onPointer, { passive: true });
+
+    if (torchBtn) torchBtn.addEventListener('click', toggleTorch);
+    if (listBtn) listBtn.addEventListener('click', function () {
+      var open = play.classList.toggle('list-open');
+      listBtn.textContent = open ? '收起列表' : '文字选项';
+    });
+  }
+
+  function onPointer(e) {
+    if (!ready) return;
+    var r = play.getBoundingClientRect();
+    tgt.x = e.clientX - r.left;
+    tgt.y = e.clientY - r.top;
+    if (!torch) {
+      cur.x = tgt.x;
+      cur.y = tgt.y;
+      paintPointer();
+    }
+  }
+
+  function paintPointer() {
+    if (!overlay) return;
+    overlay.style.setProperty('--mx', cur.x + 'px');
+    overlay.style.setProperty('--my', cur.y + 'px');
+  }
+
+  function loop() {
+    if (!torch) { raf = 0; return; }
+    cur.x += (tgt.x - cur.x) * 0.28;
+    cur.y += (tgt.y - cur.y) * 0.28;
+    paintPointer();
+    updateLit();
+    raf = requestAnimationFrame(loop);
+  }
+
+  function setTorch(on) {
+    if (!ready) init();
+    if (!ready) return;
+    torch = !!on;
+    play.classList.toggle('torch-on', torch);
+    if (torchBtn) {
+      torchBtn.classList.toggle('on', torch);
+      torchBtn.setAttribute('aria-pressed', torch ? 'true' : 'false');
+    }
+    if (torchState) torchState.textContent = torch ? '开' : '关';
+    if (torch) {
+      if (!raf) raf = requestAnimationFrame(loop);
+    } else {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      updateLit();
+    }
+  }
+
+  function toggleTorch() {
+    setTorch(!torch);
+    var api = window.GameAPI;
+    if (api && api.setTorch) api.setTorch(torch);
+    if (torch && !window.__ixTorchMoved) {
+      window.__ixTorchMoved = true;
+      if (window.toast) window.toast('光柱已亮 · 移动鼠标照向暗处');
+    }
+  }
+
+  function state() {
+    var api = window.GameAPI;
+    return api && api.state ? api.state() : null;
+  }
+
+  function taken(def) {
+    var s = state();
+    var take = def.take;
+    if (!s || !take) return false;
+    if (take.flag && s.flags && s.flags[take.flag]) return true;
+    if (take.items && s.items) {
+      for (var i = 0; i < take.items.length; i++) {
+        if (s.items.indexOf(take.items[i]) !== -1) return true;
+      }
+    }
+    return false;
+  }
+
+  function choiceIndex(avail, key) {
+    if (typeof key === 'number') return key >= 0 && key < avail.length ? key : -1;
+    for (var i = 0; i < avail.length; i++) {
+      if (avail[i].t === key) return i;
+    }
+    return -1;
+  }
+
+  function addHotspot(def, choice, idx) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'ix-hotspot dir-' + (def.dir || 'right') +
+      (def.kind === 'pick' ? ' ix-pick' : '') +
+      (def.light ? ' needs-light' : '');
+    el.style.left = def.x + '%';
+    el.style.top = def.y + '%';
+
+    var mark = def.kind === 'pick' ? '•' : (idx == null ? '·' : String(idx + 1).padStart(2, '0'));
+    el.innerHTML =
+      '<span class="ix-dot"><i>' + esc(mark) + '</i></span>' +
+      '<span class="ix-line"></span>' +
+      '<span class="ix-cap"><b>' + esc(def.label || short(choice && choice.t)) + '</b></span>';
+
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var api = window.GameAPI;
+      if (!api) return;
+      if (def.take) {
+        if (taken(def)) { el.remove(); return; }
+        api.take(def.take);
+        el.remove();
+        refresh();
+      } else if (choice && api.pick) {
+        api.pick(choice);
+      }
+    });
+
+    box.appendChild(el);
+    nodes.push({ el: el, def: def });
+    return el;
+  }
+
+  function clear() {
+    if (!ready) init();
+    if (box) box.innerHTML = '';
+    nodes = [];
+    if (play) play.classList.remove('ix-scene-mode', 'list-open');
+    if (listBtn) listBtn.textContent = '文字选项';
+  }
+
+  function render(id, node, avail) {
+    clear();
+    if (!ready || !box) return 0;
+    avail = avail || [];
+    var custom = (window.INTERACT_NODES && window.INTERACT_NODES[id]) || {};
+    var defs = custom.hotspots || [];
+    var used = [];
+    var count = 0;
+    var hasLight = false;
+
+    defs.forEach(function (def) {
+      if (def.light) hasLight = true;
+      if (taken(def)) return;
+      if (def.take) {
+        addHotspot(def, null, null);
+        return;
+      }
+      var i = choiceIndex(avail, def.choice);
+      if (i === -1 || used.indexOf(i) !== -1) return;
+      used.push(i);
+      addHotspot(def, avail[i], i);
+      count++;
+    });
+
+    var slots = window.INTERACT_SLOTS || [];
+    avail.forEach(function (c, i) {
+      if (used.indexOf(i) !== -1) return;
+      var slot = slots[i % slots.length] || { x: 50, y: 50 + i * 8, dir: 'right' };
+      addHotspot({
+        x: slot.x, y: slot.y, dir: slot.dir, label: short(c.t)
+      }, c, i);
+      count++;
+    });
+
+    if (count === avail.length && count > 0) play.classList.add('ix-scene-mode');
+    updateLit();
+
+    if (hasLight && !torch && !window.__ixTorchHinted) {
+      window.__ixTorchHinted = true;
+      if (window.toast) window.toast('暗处有东西 · 点亮右上角的「手电」');
+    }
+    return count;
+  }
+
+  function refresh() {
+    nodes = nodes.filter(function (n) {
+      if (n.def.take && taken(n.def)) {
+        n.el.remove();
+        return false;
+      }
+      return true;
+    });
+    updateLit();
+  }
+
+  function updateLit() {
+    if (!ready || !play) return;
+    var r = play.getBoundingClientRect();
+    nodes.forEach(function (n) {
+      if (!n.def.light || !n.el.parentNode) return;
+      var d = n.el.querySelector('.ix-dot');
+      if (!d) return;
+      var dr = d.getBoundingClientRect();
+      var x = dr.left + dr.width / 2 - r.left;
+      var y = dr.top + dr.height / 2 - r.top;
+      var dist = Math.sqrt((x - cur.x) * (x - cur.x) + (y - cur.y) * (y - cur.y));
+      n.el.classList.toggle('lit', torch && dist <= BEAM);
+    });
+  }
+
+  window.Interact = {
+    init: init,
+    render: render,
+    clear: clear,
+    refresh: refresh,
+    setTorch: setTorch,
+    isTorchOn: function () { return torch; }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();
 
 </script>
@@ -5848,6 +6510,10 @@ window.DRAMA_SCRIPTS = {
     $('#tap-hint').classList.remove('on');
 
     show('scr-play');
+    if (window.Interact) {
+      window.Interact.setTorch(!!(S.flags && S.flags.torchOn));
+      window.Interact.clear();
+    }
     setPlayBg(n);
     updateHud(n);
     $('#choices').innerHTML = '';
@@ -5887,10 +6553,12 @@ window.DRAMA_SCRIPTS = {
     });
     wrap.classList.add('on');
     window.__avail = avail;
+    if (window.Interact) window.Interact.render(curNodeId, n, avail);
   }
 
   function pick(c) {
     if (typing) return;
+    if (window.Interact) window.Interact.clear();
     applyFx(c.fx);
     addItems(c.items);
     saveAuto();
@@ -5900,6 +6568,30 @@ window.DRAMA_SCRIPTS = {
     if (c.to.indexOf('e_') === 0) { setTimeout(() => showEnding(c.to), 260); return; }
     setNode(c.to);
   }
+
+  /* 给 interact.js 用的窄接口：剧情数值仍由本文件统一结算。 */
+  window.GameAPI = {
+    state: function () { return S; },
+    pick: function (c) { pick(c); },
+    setTorch: function (on) {
+      if (!S) return;
+      S.flags.torchOn = !!on;
+      saveAuto();
+    },
+    take: function (conf) {
+      if (!S || !conf) return;
+      applyFx(conf.fx);
+      if (conf.flag) S.flags[conf.flag] = true;
+      addItems(conf.items);
+      if (conf.say) {
+        const p = document.createElement('p');
+        p.className = 'ix-found';
+        p.textContent = conf.say;
+        $('#narr').appendChild(p);
+      }
+      saveAuto();
+    }
+  };
 
   /* ============================================================
      子地图
@@ -6075,6 +6767,19 @@ window.DRAMA_SCRIPTS = {
     $$('#scr-title [data-act]').forEach(b => {
       b.addEventListener('click', () => {
         const a = b.dataset.act;
+        // 必须登录：所有进入游戏的动作先过登录门
+        if (window.Cloud && !window.Cloud.isLoggedIn()) {
+          const gate = document.getElementById('scr-login');
+          if (gate) {
+            gate.classList.add('on');
+            gate.dataset.gateReturn = 'title:' + a;
+            gate.addEventListener('cloud:login', function onLogin() {
+              gate.removeEventListener('cloud:login', onLogin);
+              b.click();
+            }, { once: true });
+            return;
+          }
+        }
         if (a === 'new') {
           startPrologue(() => { showMap(true); });
         }
@@ -6212,6 +6917,338 @@ window.DRAMA_SCRIPTS = {
 })();
 
 </script>
+<!-- 云端账号（cloudbase SDK + 登录/云存档桥）—— 必须登录才能玩 -->
+<script>
+  window.__CLOUD_ENV__ = '';
+  window.__CLOUD_AUTH_URL__ = '';
+</script>
+<script src="https://web.sdk.qcloud.com/tcb/cloudbase-js-sdk/1.7.0/cloudbase.full.js"></script>
+<script>
+/* ============================================================
+   余烬纪 · 云端账号桥（邮箱验证码登录 + 云端进度）
+   ------------------------------------------------------------
+   依赖顺序：本文件要在 drama.js / game.js 之后加载，因为它会挂
+   window.Drama.onLoad / onSave，以及 window.Game.onLoad / onSave。
+
+   登录方式：邮箱 + 6 位验证码。
+     1) cloud.sendCode(email)   -> 云函数 auth-email action=send
+     2) cloud.verify(email,code)-> 云函数 action=verify，拿 ticket
+     3) ticket 交给 cloudbase 前端 SDK 的自定义登录，拿到登录态
+     4) 之后所有存档都写到云数据库，进度跟着账号走
+
+   未登录 = 不能玩。所有「进入剧本 / 进入废土」入口都会被登录门挡住。
+
+   可逆默认值：
+     CLOUD.envId       环境 ID，部署后要填（读 window.__CLOUD_ENV__）
+     CLOUD.authFnUrl   云函数 HTTP 地址，部署后要填
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) {
+    return Array.prototype.slice.call((r || document).querySelectorAll(s));
+  };
+
+  /* ---------- 配置（部署时填真实值） ---------- */
+  var ENV_ID = window.__CLOUD_ENV__ || '';
+  var AUTH_URL = window.__CLOUD_AUTH_URL__ || '';
+
+  /* 动态读取：允许运行期覆盖 __CLOUD_ENV__ / __CLOUD_AUTH_URL__ */
+  function cfgEnv() { return window.__CLOUD_ENV__ || ENV_ID; }
+  function cfgAuth() { return window.__CLOUD_AUTH_URL__ || AUTH_URL; }
+
+  /* ---------- 状态 ---------- */
+  var app = null;       // cloudbase app
+  var auth = null;      // cloudbase auth
+  var db = null;        // cloudbase db
+  var user = null;      // 当前登录用户
+  var inited = false;
+
+  var LS_KEY = 'yhj_cloud_uid';
+
+  /* ============================================================
+     工具
+     ============================================================ */
+  function post(url, payload, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var ctl = null;
+      var timer = null;
+      var opt = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || {})
+      };
+      try {
+        if (window.AbortController) {
+          ctl = new AbortController();
+          opt.signal = ctl.signal;
+        }
+      } catch (e) { ctl = null; }
+      timer = setTimeout(function () {
+        if (ctl) { try { ctl.abort(); } catch (e) {} }
+        reject(new Error('请求超时'));
+      }, timeoutMs || 15000);
+      fetch(url, opt).then(function (r) {
+        clearTimeout(timer);
+        return r.json().catch(function () { throw new Error('HTTP ' + r.status); });
+      }).then(resolve).catch(function (e) {
+        clearTimeout(timer);
+        reject(e);
+      });
+    });
+  }
+
+  function toast(msg, kind) {
+    if (window.toast) { window.toast(msg, kind); return; }
+    var w = $('#toast-wrap');
+    if (!w) { console.log('[cloud]', msg); return; }
+    var d = document.createElement('div');
+    d.className = 'toast' + (kind ? ' ' + kind : '');
+    d.textContent = msg;
+    w.appendChild(d);
+    setTimeout(function () { d.remove(); }, 2200);
+  }
+
+  function isConfigured() {
+    return !!(cfgEnv() && window.cloudbase);
+  }
+
+  /* ============================================================
+     登录门 UI
+     ============================================================ */
+  function showGate() {
+    var g = $('#scr-login');
+    if (!g) return;
+    g.classList.add('on');
+    if (!isConfigured()) {
+      gateMsg('云端未配置：需填 ENV_ID 与云函数地址', true);
+    } else if (!cfgAuth()) {
+      gateMsg('未配置云函数地址', true);
+    }
+  }
+  function hideGate() {
+    var g = $('#scr-login');
+    if (g) g.classList.remove('on');
+  }
+  function setGateState(which) {
+    var g = $('#scr-login');
+    if (!g) return;
+    g.dataset.state = which || 'email';
+  }
+  function gateMsg(msg, isErr) {
+    var el = $('#lg-msg');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'lg-msg' + (isErr ? ' err' : '');
+  }
+
+  /* ============================================================
+     发码 / 校验
+     ============================================================ */
+  function sendCode(email) {
+    var url = cfgAuth();
+    if (!url) {
+      return Promise.reject(new Error('未配置云函数地址'));
+    }
+    return post(url, { action: 'send', email: email }).then(function (r) {
+      if (!r || !r.ok) {
+        throw new Error((r && r.note) || (r && r.error) || '发送失败');
+      }
+      return r;
+    });
+  }
+
+  function verify(email, code) {
+    var url = cfgAuth();
+    if (!url) {
+      return Promise.reject(new Error('未配置云函数地址'));
+    }
+    return post(url, { action: 'verify', email: email, code: code }).then(function (r) {
+      if (!r || !r.ok) {
+        throw new Error((r && r.note) || (r && r.error) || '验证失败');
+      }
+      if (!r.ticket) throw new Error('登录票据缺失');
+      return r;
+    });
+  }
+
+  /* ============================================================
+     登录主流程
+     ============================================================ */
+  function doLogin(email, code) {
+    return verify(email, code).then(function (r) {
+      if (!auth || !auth.signInWithTicket) {
+        throw new Error('登录 SDK 未就绪，请检查网络后重试');
+      }
+      // 用 ticket 走 cloudbase 自定义登录
+      return auth.signInWithTicket(r.ticket).then(function () {
+        user = auth.currentUser;
+        if (user) {
+          try { localStorage.setItem(LS_KEY, user.uid); } catch (e) {}
+        }
+        return user;
+      });
+    });
+  }
+
+  /* ============================================================
+     存档桥（给 drama.js / game.js 用）
+     ============================================================ */
+  function cloudDocId(scriptId) {
+    var uid = user ? user.uid : 'anon';
+    return uid + ':' + scriptId;
+  }
+
+  function cloudSave(scriptId, state) {
+    if (!db || !user) return Promise.resolve(false);
+    var doc = {
+      uid: user.uid,
+      scriptId: scriptId,
+      state: state,
+      updatedAt: Date.now()
+    };
+    return db.collection('drama_saves').doc(cloudDocId(scriptId))
+      .set(doc)
+      .then(function () { return true; })
+      .catch(function () { return false; });
+  }
+
+  function cloudLoad(scriptId) {
+    if (!db || !user) return Promise.resolve(null);
+    return db.collection('drama_saves').doc(cloudDocId(scriptId))
+      .get()
+      .then(function (r) {
+        var rec = Array.isArray(r.data) ? r.data[0] : r.data;
+        return (rec && rec.state) ? rec.state : null;
+      })
+      .catch(function () { return null; });
+  }
+
+  /* ============================================================
+     初始化
+     ============================================================ */
+  function init() {
+    if (inited) return Promise.resolve(user);
+    inited = true;
+
+    if (!isConfigured()) {
+      // 没配 SDK / 环境：不主动弹门，由拦截入口在需要时弹；门内显示未配置提示
+      bindGate();
+      return Promise.resolve(null);
+    }
+
+    app = window.cloudbase.init({ env: cfgEnv() });
+    auth = app.auth();
+    db = app.database();
+
+    bindGate();
+
+    // 已有本地登录态则直接恢复，否则弹登录门
+    return new Promise(function (resolve) {
+      auth.getLoginState().then(function (st) {
+        user = (st && st.user) || null;
+        if (user) {
+          hideGate();
+          resolve(user);
+        } else {
+          showGate();
+          resolve(null);
+        }
+      }).catch(function () {
+        user = null;
+        showGate();
+        resolve(null);
+      });
+    });
+  }
+
+  /* ============================================================
+     登录门事件绑定
+     ============================================================ */
+  var sending = false;
+  var verifying = false;
+
+  function bindGate() {
+    var form = $('#lg-form');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = $('#lg-email');
+        var code = $('#lg-code');
+        if (!email || !code) return;
+        if (verifying) return;
+        verifying = true;
+        gateMsg('验证中…');
+        doLogin(email.value, code.value).then(function () {
+          verifying = false;
+          gateMsg('');
+          hideGate();
+          toast('登录成功');
+          window.dispatchEvent(new CustomEvent('cloud:login'));
+        }).catch(function (err) {
+          verifying = false;
+          gateMsg(err && err.message ? err.message : '登录失败', true);
+        });
+      });
+    }
+
+    var sendBtn = $('#lg-send');
+    if (sendBtn) {
+      sendBtn.addEventListener('click', function () {
+        var email = $('#lg-email');
+        if (!email) return;
+        var v = (email.value || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+          gateMsg('邮箱格式不对', true);
+          return;
+        }
+        if (sending) return;
+        sending = true;
+        sendBtn.disabled = true;
+        sendBtn.textContent = '发送中…';
+        gateMsg('正在发送…');
+        sendCode(v).then(function () {
+          sending = false;
+          sendBtn.disabled = false;
+          sendBtn.textContent = '获取验证码';
+          gateMsg('验证码已发送，5 分钟内有效');
+          var code = $('#lg-code');
+          if (code) code.focus();
+        }).catch(function (err) {
+          sending = false;
+          sendBtn.disabled = false;
+          sendBtn.textContent = '获取验证码';
+          gateMsg(err && err.message ? err.message : '发送失败', true);
+        });
+      });
+    }
+  }
+
+  /* ============================================================
+     对外
+     ============================================================ */
+  window.Cloud = {
+    init: init,
+    isLoggedIn: function () { return !!user; },
+    user: function () { return user; },
+    uid: function () { return user ? user.uid : null; },
+    email: function () { return user ? (user.customUserId || user.uid) : null; },
+    sendCode: sendCode,
+    verify: verify,
+    save: cloudSave,
+    load: cloudLoad,
+    configured: isConfigured,
+    envId: ENV_ID
+  };
+
+  /* 自动初始化 */
+  document.addEventListener('DOMContentLoaded', function () { init(); });
+  if (document.readyState !== 'loading') init();
+})();
+
+</script>
+
 
 
 <script>

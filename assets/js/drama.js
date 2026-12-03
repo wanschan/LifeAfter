@@ -422,13 +422,17 @@
   }
 
   /* ============================================================
-     存档
+     存档（本地 + 云端双写；云端失败静默回退本地）
      ============================================================ */
   function save() {
     if (!S) return;
     try {
       localStorage.setItem(SAVE_PREFIX + S.scriptId, JSON.stringify(S));
     } catch (e) { /* 隐私模式下会失败，忽略 */ }
+    // 云端桥（由 cloud.js 挂载）：异步推送，不阻塞判定
+    if (window.Cloud && window.Cloud.save) {
+      try { window.Cloud.save(S.scriptId, S); } catch (e) { /* ignore */ }
+    }
   }
 
   function load(scriptId) {
@@ -436,6 +440,14 @@
       var raw = localStorage.getItem(SAVE_PREFIX + scriptId);
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
+  }
+
+  /* 云端读档：返回 Promise<state|null>；没登录 / 没配云端时返回 null */
+  function loadCloud(scriptId) {
+    if (window.Cloud && window.Cloud.load) {
+      return Promise.resolve(window.Cloud.load(scriptId)).catch(function () { return null; });
+    }
+    return Promise.resolve(null);
   }
 
   /* ============================================================
@@ -449,46 +461,55 @@
     }
     SC = sc;
 
-    var saved = fresh ? null : load(scriptId);
-    S = null;
-    if (saved && saved.act && sc.acts[saved.act] && !saved.over) {
-      S = saved;
-    }
-    if (!S) {
-      S = {
-        scriptId: scriptId,
-        act: Object.keys(sc.acts)[0],
-        clues: [],
-        done: [],
-        over: false,
-        ending: null
-      };
-    }
+    // 云端优先：登录后从云端拉存档，命中就用远端的；否则退回本地
+    var cloudSaved = null;
+    var proceed = function () {
+      var saved = fresh ? null : (cloudSaved || load(scriptId));
+      S = null;
+      if (saved && saved.act && sc.acts[saved.act] && !saved.over) {
+        S = saved;
+      }
+      if (!S) {
+        S = {
+          scriptId: scriptId,
+          act: Object.keys(sc.acts)[0],
+          clues: [],
+          done: [],
+          over: false,
+          ending: null
+        };
+      }
 
-    clearFlow();
-    closePanel();
-    showScreen('scr-script');
-    var form = $('#jr-form');
-    if (form) form.style.display = '';
-    var title = $('#jr-title');
-    if (title) title.textContent = sc.full || sc.title;
+      clearFlow();
+      closePanel();
+      showScreen('scr-script');
+      var form = $('#jr-form');
+      if (form) form.style.display = '';
+      var title = $('#jr-title');
+      if (title) title.textContent = sc.full || sc.title;
 
-    updateHud();
+      updateHud();
 
-    if (S.done.length === 0) {
-      (sc.prologue || []).forEach(pushMsg);
-      var a1 = sc.acts[S.act];
-      (a1.intro || []).forEach(pushMsg);
-    } else {
-      pushMsg({ who: 'narrator', say: '（接着上一次。）' });
-      var act = sc.acts[S.act];
-      if (act) (act.intro || []).forEach(pushMsg);
-      pushMsg({
-        who: 'narrator',
-        say: '你已经拿到 ' + S.clues.length + ' 条线索。想从头再来，输入「重开」。'
-      });
-    }
-    save();
+      if (S.done.length === 0) {
+        (sc.prologue || []).forEach(pushMsg);
+        var a1 = sc.acts[S.act];
+        (a1.intro || []).forEach(pushMsg);
+      } else {
+        pushMsg({ who: 'narrator', say: '（接着上一次。）' });
+        var act = sc.acts[S.act];
+        if (act) (act.intro || []).forEach(pushMsg);
+        pushMsg({
+          who: 'narrator',
+          say: '你已经拿到 ' + S.clues.length + ' 条线索。想从头再来，输入「重开」。'
+        });
+      }
+      save();
+    };
+
+    loadCloud(scriptId).then(function (c) {
+      cloudSaved = c;
+      proceed();
+    });
   }
 
   function exit() {

@@ -28,8 +28,11 @@
   let frameN = 0;
   const clock = { t: 0, last: 0 };
 
-  const cam = { theta: -0.28, phi: 0.95, radius: 2700, tx: -160, ty: 40, tz: 180 };
-  const goal = { theta: -0.28, phi: 0.95, radius: 2700, tx: -160, ty: 40, tz: 180 };
+  /* 初始取景：西陆平原居中、北陆高原在左、孤山在右上、南印洲在下方。
+     参数由 1920×1050 视口的四个地标落点反算得到，宽屏基准见 homeView()。 */
+  const HOME_WIDE = { theta: -2.6761, phi: 0.9397, radius: 2515, tx: -347, ty: 40, tz: -122 };
+  const cam = Object.assign({}, HOME_WIDE);
+  const goal = Object.assign({}, HOME_WIDE);
   let dragging = false;
   let dragMoved = false;
   let lastX = 0, lastY = 0;
@@ -73,6 +76,7 @@
     buildLights();
     buildClouds();
     resize();
+    Object.assign(cam, goal);   // 首帧直接落在初始取景，不做一次入场飞行
     bindInput();
     syncMarkers();
     loop();
@@ -368,33 +372,14 @@
     const h = (wrapEl && wrapEl.clientHeight) || window.innerHeight;
     return w / h;
   }
-  function baseRadius() {
+  /* 宽屏基准是反算出来的截图机位；窄屏沿用原来的位移/距离分档，
+     只把基准整体换掉，四境地标在小屏上仍然完整入画。 */
+  function homeView() {
     const a = aspect();
-    if (a < 0.62) return 3500;
-    if (a < 0.85) return 3400;
-    if (a < 1.2) return 2950;
-    return 2700;
-  }
-  function basePhi() {
-    const a = aspect();
-    if (a < 0.62) return 0.84;
-    if (a < 0.85) return 0.84;
-    if (a < 1.2) return 0.92;
-    return 0.95;
-  }
-  function baseTx() {
-    const a = aspect();
-    if (a < 0.62) return -460;
-    if (a < 0.85) return -460;
-    if (a < 1.2) return -300;
-    return -160;
-  }
-  function baseTz() {
-    const a = aspect();
-    if (a < 0.62) return -100;
-    if (a < 0.85) return -60;
-    if (a < 1.2) return 240;
-    return 180;
+    if (a < 0.62) return { theta: -2.6761, phi: 0.84, radius: 3260, tx: -647, ty: 40, tz: -402 };
+    if (a < 0.85) return { theta: -2.6761, phi: 0.84, radius: 3170, tx: -647, ty: 40, tz: -362 };
+    if (a < 1.2) return { theta: -2.6761, phi: 0.92, radius: 2750, tx: -487, ty: 40, tz: -62 };
+    return Object.assign({}, HOME_WIDE);
   }
 
   function resize() {
@@ -405,10 +390,7 @@
     camera.aspect = w / h;
     camera.fov = w / h < 0.9 ? 54 : 38;
     camera.updateProjectionMatrix();
-    if (!pinned) {
-      goal.radius = baseRadius(); goal.phi = basePhi();
-      goal.tx = baseTx(); goal.tz = baseTz();
-    }
+    if (!pinned) Object.assign(goal, homeView());
   }
 
   /* ---------- 对外 ---------- */
@@ -425,8 +407,7 @@
   }
 
   function reset() {
-    goal.theta = -0.28; goal.phi = basePhi(); goal.radius = baseRadius();
-    goal.tx = baseTx(); goal.ty = 40; goal.tz = baseTz();
+    Object.assign(goal, homeView());
     pinned = null;
     markerEls.forEach(o => o.el.classList.remove('pinned'));
   }

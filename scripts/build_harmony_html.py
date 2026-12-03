@@ -85,7 +85,10 @@ def main():
         'assets/js/region.js',
         'assets/js/drama-data.js',
         'assets/js/drama.js',
+        'assets/js/interact-data.js',
+        'assets/js/interact.js',
         'assets/js/game.js',
+        'assets/js/cloud.js',
     ]
     for rel in scripts:
         path = os.path.join(ROOT, rel.replace('/', os.sep))

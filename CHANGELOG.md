@@ -4,6 +4,138 @@
 
 ---
 
+## 26w49c
+
+**发布日期**：2026-12-03（第 49 周 · 周四）
+**版本类型**：云端账号 + 进度同步（必须登录才能玩）
+
+### 新增
+
+- **必须登录才能玩**。进游戏前先过登录门：邮箱 + 6 位验证码。所有入口
+  （进入废土 / 进入剧本）未登录一律被挡，登录成功才放行。
+- **邮箱验证码登录**。验证码由 CloudBase 云函数 `auth-email` 通过 Brevo 发送，
+  校验通过后用「自定义登录」签 ticket，前端 SDK 拿 ticket 换登录态。
+  不用密码、不用绑定手机号，你已经在 Brevo 上跑通的发信直接复用。
+- **云端进度同步**。登录后存档双写：本地 `localStorage` + 云数据库
+  `drama_saves`（文档 id = `uid:scriptId`）。换设备用同一邮箱登录，进度自动接上。
+  云端失败静默落回本地，不卡游戏。
+- **云存档桥** `assets/js/cloud.js`：登录门 UI、发码/校验、云存档读写，
+  暴露 `window.Cloud`（`init / isLoggedIn / save / load / sendCode` 等）。
+- **引擎零改动接云端**：`drama.js` 的 `save()` 加了云端双写钩子，`start()` 优先
+  读云端存档；`game.js` / `region.js` 的入口加登录门拦截。判定逻辑完全没动。
+
+### 新增文件
+
+```
+cloudfunctions/auth-email/index.js      发验证码 + 校验 + 签自定义登录 ticket
+cloudfunctions/auth-email/package.json
+assets/js/cloud.js                      登录门 + 云存档桥
+docs/云端账号-部署清单.md                 部署与验收清单
+```
+
+### 设计决定
+
+- 验证码存云数据库 `auth_codes`（文档 id = 邮箱哈希），用掉即删防重放；云函数
+  无状态多实例，内存记不住必须落库。
+- 存档结构复用 `drama.js` 的 `S` 对象（`act / clues / done / over`），没重设计。
+- 断网降级：发码要联网，登录后游戏照常跑，存档本地兜底。
+
+### 待配（部署时才填，代码已就绪）
+
+- `index.html` 里的 `window.__CLOUD_ENV__` / `window.__CLOUD_AUTH_URL__` 两处。
+- 云函数环境变量：`BREVO_API_KEY` / `BREVO_SENDER` / `TCB_SECRET_ID` /
+  `TCB_SECRET_KEY` / `TCB_ENV_ID`。
+- CloudBase 控制台开「自定义登录」、建 `auth_codes` / `drama_saves` 两个集合。
+
+---
+
+## 26w49b
+
+**发布日期**：2026-12-02（第 49 周 · 周三）
+**版本类型**：地图初始取景
+
+### 更改
+
+- **进入地图时的初始机位换成截图里的构图**：西陆平原居中、北陆高原在左、
+  孤山在右上、南印洲在下方。宽屏基准为 `theta:-2.6761 / phi:0.9397 /
+  radius:2515 / tx:-347 / tz:-122`，由 1920×1050 视口下四个地标的落点反算得到。
+- `homeView()` 取代原 `baseRadius / basePhi / baseTx / baseTz`，按宽高比分四档，
+  窄屏沿用原来的距离与位移偏移，四境仍然完整入画。
+- 首帧直接落在初始取景（`Object.assign(cam, goal)`），进入地图不再飞一段。
+  「复位视角」回到同一机位。
+
+### 实测
+
+| 地标 | 目标归一化坐标 | 新机位实测 |
+|---|---|---|
+| 北陆高原 | 0.2443 / 0.5510 | 0.2397 / 0.5470 |
+| 西陆平原 | 0.4979 / 0.4920 | 0.4979 / 0.4916 |
+| 孤山 | 0.7073 / 0.3205 | 0.7069 / 0.3282 |
+| 南印洲 | 0.5594 / 0.8995 | 0.5655 / 0.8966 |
+
+### 构建
+
+- 自包含 `rawfile/index.html` 4.51 MB，`HOME_WIDE` 已内联。
+- HAP `1.2.1`（versionCode `1000003`）：4,865,479 bytes / 4.64 MB，
+  md5 前 12 位 `e0cc77bb7668`。`BUILD SUCCESSFUL in 26s 490ms`。
+  stderr 出现一次 `wmic.exe` 被安全策略拦截，未影响产物。
+- 回滚：`copy assets\map3d\map3d.js.bak-20261202 assets\map3d\map3d.js`，
+  然后重跑 `python scripts\build_harmony_html.py` 与 assembleHap。
+
+---
+
+## 26w49a
+
+**发布日期**：2026-12-02（第 49 周 · 周三）
+**版本类型**：场景化交互 / 选项入景
+
+### 新增
+
+- **手电筒**。HUD 右上多出「手电 开/关」，点亮后画面叠一层跟随鼠标（触屏跟随手指）
+  的光柱：中心是暖色光斑，外圈把画面压暗。位置用 `requestAnimationFrame` 做轻微平滑，
+  不挂 `filter` / `backdrop-filter` / `mix-blend-mode`，鸿蒙软件渲染下也能画。
+  开关写进 `S.flags.torchOn`，读档后保持。
+- **选项入景**。打字结束后，选项不再只是一列底部按钮：画面上出现带引线的小圆点与
+  短标签，点画面本身推进剧情。56 条主线选项在 `assets/js/interact-data.js` 里手写了
+  落点和方向；没写的节点由 `interact.js` 的四角槽位兜底。标签与键盘 1-9 一一对应，
+  右下「文字选项」随时展开原来的列表。
+- **纸嫁衣式热点**。圆点呼吸、引线指向画面里的物体、悬停时标签提亮；车厢窗边的
+  「跳车」钉在窗户上（`x:16% / y:25% / dir:left`），不再是列表里的一行字。
+- **拾取汽油桶**。开场 `q01` 草窠里藏了一只柴油桶，属于暗处热点：手电照到才显形。
+  点「拾起汽油桶」后物资 +12、道具进「档案」，正文追加一句发现描述并自动存档，
+  热点随即消失。动作配置写在热点的 `take` 字段里，后续加物件不用改引擎。
+- **`window.GameAPI`**。给交互层只暴露 `state / pick / setTorch / take` 四个口子，
+  数值、物品、存档仍由 `game.js` 统一结算，`data.js` 的剧情节点一行没动。
+
+### 实测
+
+| 场景 | 结果 |
+|---|---|
+| 标题 → 序章 → 世界 → 西陆 → 进入 `q01` | `ix-scene-mode:true`，文字选项 `display:none` |
+| `q01` 热点标签 | `•拾起汽油桶 / 01信号房 / 02水塔 / 03九号道` |
+| 点手电并把指针移到桶的落点 | 桶热点 `lit:true`，`--mx` 跟到 `181.9px` |
+| 点桶 | 道具 `汽油桶 · 20L`，物资 `35 → 47`，热点消失，正文出现发现句 |
+| 点「文字选项」 | 列表 `display:flex`；再点收起 |
+| 连走 4 步到 `q05_pull` | 窗边热点 `01跳车`，`dir-left / 16% / 25%` |
+| 浏览器运行时错误 | 0 条 |
+
+### 构建
+
+- 自包含 `rawfile/index.html` 4.51 MB，已确认内联 `INTERACT_NODES` / `ix-hotspot`。
+- HAP `1.2.1`（versionCode `1000003`）：4,865,437 bytes / 4.64 MB，
+  md5 前 12 位 `1da3b26b2cc7`。`BUILD SUCCESSFUL in 17s 825ms`。
+- 编译命令沿用 `wmic.cmd` 占位（`/d/temp/fakebin` 已在 `PATH`）：
+
+  ```bash
+  export DEVECO_SDK_HOME="D:/Huawei/DevEco Studio/sdk"
+  export PATH="/d/temp/fakebin:$PATH"
+  "D:/Huawei/DevEco Studio/tools/node/node.exe" \
+    "D:/Huawei/DevEco Studio/tools/hvigor/bin/hvigorw.js" \
+    assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+  ```
+
+---
+
 ## 26w48d
 
 **发布日期**：2026-11-26（第 48 周 · 周四）
