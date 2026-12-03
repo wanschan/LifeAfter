@@ -1,8 +1,10 @@
 {
   "name": "auth-email",
-  "version": "1.0.0",
-  "description": "剧本杀邮箱验证码登录：发验证码 + 校验，换 CloudBase 自定义登录态",
+  "version": "1.1.0",
+  "description": "剧本杀邮箱验证码登录：发验证码 + 校验，用 node-sdk 免密钥签自定义登录 ticket",
   "main": "index.js",
   "private": true,
-  "dependencies": {}
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.6.0"
+  }
 }
