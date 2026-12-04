@@ -35,8 +35,22 @@ const crypto = require('crypto');
 const { URL } = require('url');
 const CloudBase = require('@cloudbase/node-sdk');
 
-const app = CloudBase.init({ env: CloudBase.SYMBOL_CURRENT_ENV });
-const db = app.database();
+/* 初始化：优先用「自定义登录私钥」签 ticket（控制台下载的
+ * tcb_custom_login_key.json 里的两个字段放环境变量）；没配私钥就
+ * 退回云函数运行时默认凭证。两种都能调 app.auth().createTicket()。 */
+let db = null;
+let auth = null;
+(function initSdk() {
+  const opts = { env: CloudBase.SYMBOL_CURRENT_ENV };
+  const pk = (process.env.TCB_PRIVATE_KEY || '').replace(/\\n/g, '\n');
+  const pkId = process.env.TCB_PRIVATE_KEY_ID || '';
+  if (pk && pkId) {
+    opts.credentials = { privateKey: pk, privateKeyId: pkId };
+  }
+  const app = CloudBase.init(opts);
+  db = app.database();
+  auth = app.auth();
+})();
 
 /* ---------------- 工具 ---------------- */
 function json(statusCode, obj) {
@@ -202,7 +216,7 @@ exports.main = async function (event) {
   try {
     // customUserId 用邮箱哈希前 24 位：同一邮箱永远映射同一 uid
     const customUserId = 'mail_' + emailDocKey(email).slice(0, 24);
-    const ticket = await app.auth().createTicket(customUserId, { useDefault: true });
+    const ticket = await auth.createTicket(customUserId, { useDefault: true });
     return json(200, { ok: true, ticket: ticket, uid: customUserId });
   } catch (e) {
     return json(500, { ok: false, error: 'TICKET_FAILED', note: String(e && e.message || e).slice(0, 160) });
