@@ -55,6 +55,8 @@ EXCLUDE_FILES = {
     'local.properties', '.DS_Store',
     # 自定义登录私钥：只随函数包走 MCP 单独上传，绝不能进公开仓库
     'tcb_custom_login.json',
+    # DeepSeek API Key：只存在于云函数包内，绝不进公开仓库
+    'llm_key.json',
 }
 EXCLUDE_EXT = {'.hap', '.log', '.tmp', '.pyc', '.zip'}
 

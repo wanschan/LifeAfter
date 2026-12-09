@@ -14,3 +14,7 @@ __pycache__/
 /.clang-tidy
 **/.test
 /.appanalyzer
+
+# 敏感凭据：绝不进仓库
+/cloudfunctions/auth-email/tcb_custom_login.json
+/cloudfunctions/drama-dm/llm_key.json

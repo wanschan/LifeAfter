@@ -80,8 +80,15 @@
     if (flow) flow.innerHTML = '';
   }
 
+  /* 顶栏「AI 在场」小标：配了云端 DM 地址才亮 */
+  function syncAi() {
+    var el = document.getElementById('jr-ai');
+    if (el) el.hidden = !REMOTE;
+  }
+
   function updateHud() {
     if (!S || !SC) return;
+    syncAi();
     var act = SC.acts[S.act];
     var a = $('#jr-act'); if (a) a.textContent = act ? act.name : '';
     var p = $('#jr-place'); if (p) p.textContent = act ? act.place : '';
@@ -290,8 +297,13 @@
   var REMOTE_KEY = 'yhj_drama_remote';
   var REMOTE = '';
 
-  /* 启动时读一次暂存的地址：改地址不用重新打包 HAP / 重新部署 Pages */
-  try { REMOTE = localStorage.getItem(REMOTE_KEY) || ''; } catch (e) { REMOTE = ''; }
+  /* 启动时读一次：localStorage 里手动设的优先，其次用页面注入的默认地址。
+   * 这样改地址不用重新打包 HAP / 重新部署 Pages。 */
+  try {
+    REMOTE = localStorage.getItem(REMOTE_KEY) || window.__DRAMA_DM_URL__ || '';
+  } catch (e) {
+    REMOTE = window.__DRAMA_DM_URL__ || '';
+  }
 
   function remoteAsk(payload) {
     return new Promise(function (resolve, reject) {
@@ -313,7 +325,7 @@
       timer = setTimeout(function () {
         if (ctl) { try { ctl.abort(); } catch (e) {} }
         reject(new Error('remote timeout'));
-      }, 9000);
+      }, 26000);   // 云端要等 DeepSeek 首 token，9 秒经常不够
 
       fetch(REMOTE, opt).then(function (r) {
         clearTimeout(timer);
@@ -361,6 +373,12 @@
     var act = SC.acts[S.act];
     if (!act) return;
 
+    // 「提示 / 怎么办」这类纯询问：只指路，不给答案
+    if (isHintAsk(text)) {
+      askHint();
+      return;
+    }
+
     // 第三幕：只认「指认」
     if (act.accuse) {
       resolveAccuse(text);
@@ -371,6 +389,8 @@
     var hit = pickAction(act, text);
 
     if (!hit) {
+      // 没命中规则：有云端就让 AI 以 NPC 身份接一句，没有就退回本地兜底
+      if (REMOTE) { askChat(text); return; }
       pushMsg({ who: 'narrator', say: pickFallback(act) });
       save();
       return;
@@ -401,6 +421,100 @@
       dropPending(typing);
       busy = false;
       applyHit(a, hit.index);
+    });
+  }
+
+  /* ============================================================
+     AI 扩展：自由对话（chat）+ 剧情提示（hint）
+     ------------------------------------------------------------
+     判定仍然全在本地：chat 只在「没命中任何规则」时触发，
+     只负责说话，不给线索、不切幕、不判凶手。
+     ============================================================ */
+
+  /* 只匹配纯询问，避免「我不知道他为什么撒谎」这种剧情讨论被误判 */
+  function isHintAsk(t) {
+    var s = String(t || '').trim();
+    if (!s) return false;
+    if (/^(提示|提示一下|给点提示|来点提示|help|hint|\?|？|怎么办|卡住了|我卡住了|下一步|然后呢|我该干嘛|我该做什么|该干什么)$/i.test(s)) return true;
+    return /^(给|来)(点|个|些)?提示/.test(s);
+  }
+
+  /* 防止 AI 说破凶手：只有「凶手名 + 断言」同时出现、且没有否定词时才拦 */
+  function leaksCulprit(s) {
+    var text = String(s || '');
+    if (!text) return false;
+    if (/不是|并非|怎么会|不可能|别瞎猜|没有证据/.test(text)) return false;
+    var names = SC.culpritNames || [];
+    var hasName = names.some(function (n) { return n && text.indexOf(n) >= 0; });
+    if (!hasName) return false;
+    var verdict = ['凶手', '真凶', '是他杀', '是她杀', '他干的', '她干的', '就是他', '就是她'];
+    return verdict.some(function (w) { return text.indexOf(w) >= 0; });
+  }
+
+  function askChat(text) {
+    var act = SC.acts[S.act];
+    if (!act) return;
+    var typing = pushPending();
+    busy = true;
+    remoteAsk({
+      mode: 'chat',
+      scriptId: SC.id,
+      actId: S.act,
+      actName: act.name,
+      place: act.place,
+      text: text,
+      hint: act.hint || [],
+      npcs: SC.npcs,
+      got: S.clues
+    }).then(function (res) {
+      dropPending(typing);
+      busy = false;
+      var who = (res && res.who) || 'narrator';
+      if (who !== 'narrator' && !SC.npcs[who]) who = 'narrator';
+      var say = (res && res.say) || '';
+      if (!say || leaksCulprit(say)) say = pickFallback(act);
+      pushMsg({ who: who, say: say });
+      save();
+    }).catch(function () {
+      dropPending(typing);
+      busy = false;
+      pushMsg({ who: 'narrator', say: pickFallback(act) });
+      save();
+    });
+  }
+
+  function askHint() {
+    var act = SC.acts[S.act];
+    if (!act) return;
+    var local = (act.hint && act.hint[0])
+      ? '可以试试：' + act.hint[0]
+      : '能查的地方再走一遍，能问的人再问一遍。';
+    if (!REMOTE) {
+      pushMsg({ who: 'narrator', say: local });
+      return;
+    }
+    var typing = pushPending();
+    busy = true;
+    remoteAsk({
+      mode: 'hint',
+      scriptId: SC.id,
+      actId: S.act,
+      actName: act.name,
+      place: act.place,
+      hint: act.hint || [],
+      text: '',
+      npcs: SC.npcs,
+      got: S.clues
+    }).then(function (res) {
+      dropPending(typing);
+      busy = false;
+      pushMsg({ who: 'narrator', say: (res && res.say) || local });
+      save();
+    }).catch(function () {
+      dropPending(typing);
+      busy = false;
+      pushMsg({ who: 'narrator', say: local });
+      save();
     });
   }
 
@@ -580,6 +694,7 @@
           else localStorage.removeItem(REMOTE_KEY);
         } catch (e) { /* 隐私模式忽略 */ }
       }
+      syncAi();
       return REMOTE;
     },
     remote: function () { return REMOTE; },

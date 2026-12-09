@@ -213,7 +213,7 @@
     <button class="jr-back" id="jr-back" aria-label="返回地区">&#8249;</button>
     <div class="jr-hud-l">
       <span class="jr-title" id="jr-title">维兰索尔-瓦兰 西下城区</span>
-      <span class="jr-sub"><b id="jr-act">第一幕</b><i>&#183;</i><span id="jr-place">西下城区</span></span>
+      <span class="jr-sub"><b id="jr-act">第一幕</b><i>&#183;</i><span id="jr-place">西下城区</span><em class="jr-ai" id="jr-ai" hidden>AI 在场</em></span>
     </div>
     <div class="jr-hud-r">
       <button class="jr-tool" id="jr-clues">线索 <b id="jr-clue-n">0/0</b></button>
@@ -229,7 +229,7 @@
     <div class="jr-suggest" id="jr-suggest"></div>
     <form class="jr-form" id="jr-form" autocomplete="off">
       <input class="jr-say" id="jr-say" type="text" maxlength="80"
-             placeholder="你要做什么？例如：检查阀门" enterkeyhint="send">
+             placeholder="你要做什么？也可以直接跟人说话" enterkeyhint="send">
       <button class="jr-send" type="submit">说 <span class="ar">&#8594;</span></button>
     </form>
   </div>
@@ -366,6 +366,13 @@
   <div class="cc-sub" id="cc-sub" data-page-node-id="QOwynLNjaPQQwuvmVHoFbR">西陆平原 · 纪历一〇七一年</div>
 </div>
 
+<!-- 运行时配置必须在业务脚本之前注入：drama.js / cloud.js 加载时就要读到 -->
+<script>
+  window.__CLOUD_ENV__ = 'cloud1-d6gdcca13b71e6566';
+  window.__CLOUD_AUTH_URL__ = 'https://cloud1-d6gdcca13b71e6566-1524930793.ap-shanghai.app.tcloudbase.com/auth-email';
+  /* AI DM（DeepSeek）：NPC 自由对话 + 剧情提示 + 旁白改写，失败自动退回原文 */
+  window.__DRAMA_DM_URL__ = 'https://cloud1-d6gdcca13b71e6566-1524930793.ap-shanghai.app.tcloudbase.com/drama-dm';
+</script>
 <script src="assets/map3d/three.min.js"></script>
 <script src="assets/map3d/tex.js"></script>
 <script src="assets/map3d/map3d.js"></script>
@@ -377,11 +384,6 @@
 <script src="assets/js/interact-data.js"></script>
 <script src="assets/js/interact.js"></script>
 <script src="assets/js/game.js"></script>
-<!-- 云端账号（cloudbase SDK + 登录/云存档桥）—— 必须登录才能玩 -->
-<script>
-  window.__CLOUD_ENV__ = 'cloud1-d6gdcca13b71e6566';
-  window.__CLOUD_AUTH_URL__ = 'https://cloud1-d6gdcca13b71e6566-1524930793.ap-shanghai.app.tcloudbase.com/auth-email';
-</script>
 <script src="assets/js/cloud.js"></script>
 
 </body>

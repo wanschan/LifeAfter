@@ -1382,6 +1382,14 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .jr-sub b{font-weight:400;color:var(--gold)}
 .jr-sub i{font-style:normal;opacity:.45}
 .jr-sub span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* AI DM 在场标记：只有云端 DM 地址可用时才显示 */
+.jr-ai{
+  display:inline-block;flex:none;padding:0 5px;
+  font-size:9px;font-style:normal;letter-spacing:.14em;line-height:14px;
+  color:#c9a24a;border:1px solid rgba(201,162,74,.42);border-radius:2px;
+  background:rgba(201,162,74,.07)
+}
+.jr-ai[hidden]{display:none}
 .jr-hud-r{flex:0 0 auto;display:flex;gap:8px}
 .jr-tool{
   padding:6px 11px;border:1px solid var(--line-soft);border-radius:2px;
