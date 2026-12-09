@@ -109,7 +109,6 @@
     $$('.screen').forEach(s => s.classList.remove('on'));
     const el = $('#' + id);
     if (el) el.classList.add('on');
-    if (window.Map3D && id !== 'scr-map') Map3D.hide();
   }
   function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -254,22 +253,12 @@
   }
 
   /* ============================================================
-     大地图 · 3D 地形（不支持 WebGL 时回退手绘纸图）
+     大地图 · 手绘纸图
+     ------------------------------------------------------------
+     3D 地形已整块移除：ArkWeb 模拟器没有 WebGL，真机上也为了省电与
+     贴图内存不再开第二套渲染管线。地图就是 assets/img/atlas.webp
+     一张纸图，四个百分比热区写在 index.html 里。
      ============================================================ */
-  let map3dReady = false;
-  let map3dBusy = false;
-
-  function regionMarkers() {
-    return REGIONS.map(r => ({
-      id: r.id,
-      name: r.name,
-      en: r.en,
-      open: !!r.open,
-      u: (r.mapUV && r.mapUV[0]) || 0.5,
-      v: (r.mapUV && r.mapUV[1]) || 0.5
-    }));
-  }
-
   /* ---------- 区域详情卡 ---------- */
   let cardRegion = null;
 
@@ -310,11 +299,11 @@
     card.setAttribute('aria-hidden', 'false');
     const hint = $('#map-hint');
     if (hint) hint.textContent = r.name + ' · ' + (r.tagline || r.climate || '');
-    if (window.Map3D) Map3D.focus(rid, 900);
     $$('.mi').forEach(b => b.classList.toggle('on', b.dataset.region === rid));
+    $$('.atlas-pin').forEach(b => b.classList.toggle('lit', b.dataset.region === rid));
   }
 
-  function closeMapCard(keepCam) {
+  function closeMapCard() {
     const card = $('#map-card');
     if (card) {
       card.classList.remove('on');
@@ -323,9 +312,9 @@
     if (!cardRegion) return;
     cardRegion = null;
     $$('.mi').forEach(b => b.classList.remove('on'));
+    $$('.atlas-pin').forEach(b => b.classList.remove('lit'));
     const hint = $('#map-hint');
-    if (hint) hint.textContent = '拖动旋转 · 滚轮缩放 · 点击地标';
-    if (!keepCam && window.Map3D) Map3D.reset();
+    if (hint) hint.textContent = '选择一片区域 · 点击纸上的地名';
   }
 
   function stepCard(dir) {
@@ -336,79 +325,16 @@
   }
 
   function onPickRegion(rid) {
-    if (!rid) { closeMapCard(true); return; }
+    if (!rid) { closeMapCard(); return; }
     openMapCard(rid);
   }
 
-  /* 「地区」页签下 showMap 会跳过 3D 初始化，切回「世界」时要能补上，
-     所以把这个内部函数挂出去给 region.js 用 */
-  window.ensureMap3D = ensureMap3D;
-
-  async function ensureMap3D() {
-    if (map3dReady) return true;
-    if (map3dBusy) return false;
-    if (!window.Map3D || !Map3D.supported()) return false;
-    map3dBusy = true;
-    const ld = $('#map-loading');
-    if (ld) ld.classList.add('on');
-    await new Promise(r => setTimeout(r, 80));
-    try {
-      await Map3D.init($('#map3d'), regionMarkers(), onPickRegion);
-      map3dReady = true;
-      bindMarkerIndex();
-      const box = $('#map3d');
-      if (box) box.classList.add('on');
-      const aw = $('#atlas-wrap');
-      if (aw) aw.hidden = true;
-      return true;
-    } catch (err) {
-      console.warn('[map3d] init failed', err);
-      return false;
-    } finally {
-      map3dBusy = false;
-      if (ld) ld.classList.remove('on');
-    }
-  }
-
-  /* 地标悬停 -> 索引联动 */
-  function bindMarkerIndex() {
-    const box = $('#map-index');
-    if (!box) return;
-    $$('#map3d .mk').forEach(function (el) {
-      const mi = $('.mi[data-region="' + el.dataset.id + '"]', box);
-      if (!mi) return;
-      el.addEventListener('mouseenter', function () { mi.classList.add('lit'); });
-      el.addEventListener('mouseleave', function () { mi.classList.remove('lit'); });
-    });
-  }
-
-  function showMap(reset) {
-    closeMapCard(true);
+  function showMap() {
+    closeMapCard();
     show('scr-map');
-    // 「地区」页签下不初始化 3D：模拟器/低端机省一次 WebGL 上下文，也避免画布盖住剧本列表
-    if (window.RegionTab && window.RegionTab.isRegion()) {
-      window.RegionTab.apply();
-      return;
-    }
-    const scr = $('#scr-map');
     const hint = $('#map-hint');
-    if (hint) hint.textContent = '拖动旋转 · 滚轮缩放 · 点击地标';
-    ensureMap3D().then(ok => {
-      if (!ok) {
-        // 纸图模式：比例尺、复位视角这些只对 3D 有意义，收起来
-        if (scr) scr.classList.add('map-fallback');
-        const aw = $('#atlas-wrap');
-        if (aw) aw.hidden = false;
-        if (hint) hint.textContent = '选择一片区域 · 点击纸上的地名';
-        return;
-      }
-      if (scr) scr.classList.remove('map-fallback');
-      requestAnimationFrame(() => {
-        Map3D.resize();
-        Map3D.show();
-        if (reset) Map3D.reset();
-      });
-    });
+    if (hint) hint.textContent = '选择一片区域 · 点击纸上的地名';
+    if (window.RegionTab && window.RegionTab.isRegion()) window.RegionTab.apply();
   }
 
   function renderMapIndex() {
@@ -429,8 +355,6 @@
 
     $$('.mi', box).forEach(function (b) {
       const rid = b.dataset.region;
-      b.addEventListener('mouseenter', function () { if (window.Map3D) Map3D.highlight(rid, true); });
-      b.addEventListener('mouseleave', function () { if (window.Map3D) Map3D.highlight(rid, false); });
       b.addEventListener('click', function () { onPickRegion(rid); });
     });
   }
@@ -438,20 +362,15 @@
   function bindMap() {
     renderMapIndex();
 
-    // ---- 回主界面：清掉卡片、收起 3D，回标题页 ----
+    // ---- 回主界面：清掉卡片，回标题页 ----
     const home = $('#map-home');
     if (home) {
       home.addEventListener('click', () => {
-        closeMapCard(true);
-        if (window.Map3D) Map3D.hide();
+        closeMapCard();
         refreshContinue();
         show('scr-title');
       });
     }
-
-    // ---- 3D：复位视角 ----
-    const rb = $('#map-reset');
-    if (rb) rb.addEventListener('click', () => { if (window.Map3D) Map3D.reset(); closeMapCard(true); });
 
     // ---- 区域详情卡 ----
     const card = $('#map-card');
@@ -474,57 +393,18 @@
       card.addEventListener('click', e => e.stopPropagation());
     }
 
-    // ---- 回退：手绘纸图的悬停预览 ----
-    const pv = $('#map-preview');
-    const atlas = $('#atlas-wrap');
-
-    function showPreview(rid) {
-      if (!pv || !atlas) return;
-      const r = REGIONS.find(x => x.id === rid);
-      if (!r) return;
-      const i = REGIONS.findIndex(x => x.id === rid);
-      $('#mp-no').textContent = 'REGION 0' + (i + 1);
-      const st = $('#mp-state');
-      st.textContent = r.open ? '已启封' : '封存中';
-      st.className = 'mp-state' + (r.open ? '' : ' lock');
-      $('#mp-name').textContent = r.name;
-      $('#mp-en').textContent = r.en;
-      $('#mp-hook').textContent = r.hook;
-      $('#mp-ruler').textContent = r.ruler;
-      $('#mp-climate').textContent = r.climate;
-      pv.classList.add('on');
-      const lab = $('.atlas-pin[data-region="' + rid + '"]');
-      if (lab) lab.classList.add('lit');
-    }
-    function hidePreview() {
-      if (pv) pv.classList.remove('on');
-      $$('.atlas-pin').forEach(l => l.classList.remove('lit'));
-    }
-    function placePreview(e) {
-      if (!pv) return;
-      const w = pv.offsetWidth || 258;
-      const h = pv.offsetHeight || 250;
-      const pad = 18;
-      let x = e.clientX + 26;
-      let y = e.clientY - h / 2;
-      if (x + w > window.innerWidth - pad) x = e.clientX - w - 26;
-      if (x < pad) x = pad;
-      y = Math.max(pad, Math.min(window.innerHeight - h - pad, y));
-      pv.style.left = x + 'px';
-      pv.style.top = y + 'px';
-    }
-
-    // ---- 纸图上的区域热区（位图版，位置由 HTML 里的 % 定位决定）----
+    // ---- 纸图热区（位置由 index.html 里的 % 定位决定）----
     $$('.atlas-pin').forEach(g => {
-      g.addEventListener('mouseenter', e => { showPreview(g.dataset.region); placePreview(e); });
-      g.addEventListener('mousemove', e => { if (pv && pv.classList.contains('on')) placePreview(e); });
-      g.addEventListener('mouseleave', hidePreview);
-      g.addEventListener('click', () => {
-        const rid = g.dataset.region;
-        if (!REGIONS.find(x => x.id === rid)) return;
-        hidePreview();
-        openMapCard(rid);
+      const rid = g.dataset.region;
+      g.addEventListener('mouseenter', () => {
+        const mi = $('.mi[data-region="' + rid + '"]');
+        if (mi) mi.classList.add('lit');
       });
+      g.addEventListener('mouseleave', () => {
+        const mi = $('.mi[data-region="' + rid + '"]');
+        if (mi) mi.classList.remove('lit');
+      });
+      g.addEventListener('click', () => onPickRegion(rid));
     });
   }
 

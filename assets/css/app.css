@@ -192,80 +192,11 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .atlas-pin:hover,.atlas-pin.lit{
   background:radial-gradient(ellipse at 50% 50%,rgba(164,52,31,.14) 0%,rgba(164,52,31,0) 72%);
 }
-#atlas{
-  width:min(1620px,99vw);height:auto;max-height:98vh;
-  filter:drop-shadow(0 24px 54px rgba(0,0,0,.88));
-}
-
-/* ---------- 3D 地形地图 ---------- */
+/* ---------- 地图：手绘纸图 ----------
+   3D 地形已移除（模拟器没有 WebGL，真机也不再开第二套渲染管线）。
+   现在只有一张预烘焙位图 + 四个百分比热区。 */
 .atlas-wrap[hidden]{display:none!important}
-.map3d-hold{position:absolute;inset:0;z-index:1;overflow:hidden}
-.map3d{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
-.map3d.on{opacity:1}
-.map3d canvas{display:block;touch-action:none;cursor:grab}
-.map3d canvas.grabbing{cursor:grabbing}
-.map3d-hold::after{
-  content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
-  background:
-    radial-gradient(ellipse 78% 68% at 50% 46%,rgba(4,8,12,0) 42%,rgba(4,8,12,.55) 82%,rgba(3,6,9,.92) 100%),
-    linear-gradient(180deg,rgba(4,8,12,.72) 0%,rgba(4,8,12,0) 22%,rgba(4,8,12,0) 72%,rgba(3,6,9,.78) 100%);
-}
 
-.mk-layer{position:absolute;inset:0;pointer-events:none;z-index:4}
-.mk{
-  position:absolute;left:0;top:0;padding:0;border:0;background:none;
-  display:flex;flex-direction:column-reverse;align-items:center;
-  pointer-events:auto;transition:opacity .4s;
-  filter:drop-shadow(0 8px 20px rgba(0,0,0,.85));
-}
-.mk:hover{z-index:30}
-.mk-tri{
-  position:relative;width:27px;height:27px;display:block;
-  animation:mkfloat 4s ease-in-out infinite;
-}
-.mk-tri::before{
-  content:"";position:absolute;left:50%;bottom:-3px;width:9px;height:9px;margin-left:-4.5px;
-  border-radius:50%;
-  background:radial-gradient(circle,rgba(247,227,180,.9),rgba(247,227,180,0) 72%);
-  animation:mkpulse 2.8s ease-out infinite;
-}
-.mk-tri svg{width:100%;height:100%;display:block;transform-origin:center;transform-box:fill-box;transition:transform .25s,fill .25s}
-.mk-plate{
-  display:flex;flex-direction:column;align-items:center;gap:1px;
-  margin-bottom:8px;padding:4px 10px 5px;
-  background:rgba(6,10,15,.60);
-  border:1px solid rgba(201,162,74,.20);
-  border-radius:2px;
-  backdrop-filter:blur(4px);
-  transition:background .25s,border-color .25s,transform .25s;
-}
-.mk-name{
-  font-family:var(--serif);font-size:13.5px;letter-spacing:.2em;color:#f0e6cf;
-  white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.9);
-}
-.mk-en{font-size:7px;letter-spacing:.24em;color:#948a70;white-space:nowrap}
-.mk.open .mk-tri svg{fill:rgba(224,178,76,.98);stroke:#fff8e4;stroke-width:1.4;
-  filter:drop-shadow(0 0 7px rgba(255,206,110,.85)) drop-shadow(0 0 18px rgba(224,168,60,.55))}
-.mk.open .mk-plate{border-color:rgba(216,172,74,.45);background:rgba(10,14,18,.68)}
-.mk:not(.open) .mk-tri svg{fill:rgba(16,19,20,.88);stroke:rgba(236,226,204,.92);stroke-width:1.4;
-  filter:drop-shadow(0 0 6px rgba(0,0,0,.9))}
-.mk:not(.open) .mk-name{color:#bdb3a0}
-.mk:not(.open) .mk-plate{border-color:rgba(180,170,150,.16)}
-.mk:hover .mk-tri svg{transform:scale(1.32);fill:#fbeac2;
-  filter:drop-shadow(0 0 10px rgba(255,214,130,1)) drop-shadow(0 0 24px rgba(240,180,70,.7))}
-.mk:hover .mk-plate{background:rgba(14,18,22,.86);border-color:rgba(216,172,74,.7);transform:translateY(-2px)}
-.mk:hover .mk-name{color:#fff7e3}
-.mk.pinned .mk-tri svg{fill:#fbeac2}
-.mk.pinned .mk-plate{border-color:rgba(216,172,74,.75)}
-@keyframes mkfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-@keyframes mkpulse{0%{transform:scale(.55);opacity:.85}72%{transform:scale(3.6);opacity:0}100%{opacity:0}}
-
-.map-loading{position:absolute;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:13px;background:#060b10}
-.map-loading.on{display:flex}
-.ml-ring{width:32px;height:32px;border-radius:50%;border:1px solid rgba(201,162,74,.18);border-top-color:var(--gold);animation:mlspin 1.1s linear infinite}
-@keyframes mlspin{to{transform:rotate(360deg)}}
-.ml-txt{font-family:var(--serif);font-size:13px;letter-spacing:.3em;color:#b8ad9a}
-.ml-sub{font-size:8px;letter-spacing:.32em;color:#4f4839}
 .map-index{
   position:absolute;left:clamp(16px,2.6vw,46px);bottom:clamp(18px,3.4vh,38px);z-index:7;
   display:flex;flex-direction:column;gap:2px;min-width:262px;
@@ -314,13 +245,6 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 }
 @media (max-width:900px){ .map-index{display:none} }
 
-.map-reset{
-  position:absolute;right:clamp(20px,3vw,44px);bottom:26px;z-index:7;
-  padding:9px 15px;font-size:10px;letter-spacing:.2em;color:#9b9080;
-  border:1px solid rgba(201,162,74,.18);background:rgba(8,7,6,.55);
-  backdrop-filter:blur(5px);transition:.25s;
-}
-.map-reset:hover{color:var(--gold-2);border-color:rgba(201,162,74,.5);background:rgba(201,162,74,.08)}
 
 .map-top{
   position:absolute;top:0;left:0;right:0;z-index:6;
@@ -894,30 +818,13 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 }
 
 @media (max-width:640px){
-  .mk-name{font-size:11.5px;letter-spacing:.14em}
-  .mk-en{display:none}
-  .mk-plate{padding:3px 7px 4px;margin-bottom:6px}
-  .mk-tri{width:21px;height:21px}
-  .map-reset{font-size:9.5px;padding:7px 12px;bottom:18px;right:16px}
   .mb-cn{font-size:16px;letter-spacing:.3em}
   .map-top{padding:18px 16px}
 }
 
 /* ============================================================
-   地图 · 比例尺 / 区域详情卡（仿参考站点的「点地标 → 右侧插画卡」）
+   地图 · 区域详情卡（点纸上的地名 → 右侧插画卡）
    ============================================================ */
-.map-scale{
-  position:absolute;left:clamp(16px,2.6vw,46px);top:41%;z-index:6;
-  display:flex;align-items:center;gap:10px;pointer-events:none;
-  padding:6px 10px 6px 8px;
-  background:linear-gradient(90deg,rgba(4,8,12,.55),rgba(4,8,12,0));
-  opacity:.92;transition:opacity .4s;
-}
-/* ---- 纸图降级模式：只保留纸上本来有的东西 ----
-   3D 的比例尺浮层压在亮色纸面上会糊成一团灰，直接收起来；
-   图例压到纸的外面并加个深色底衬，保证在纸面上也读得清。 */
-#scr-map.map-fallback .map-scale,
-#scr-map.map-fallback .map-reset{display:none}
 #scr-map.map-fallback .map-legend{
   background:rgba(6,8,10,.66);
   border:1px solid rgba(214,199,175,.14);
@@ -925,22 +832,6 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
   padding:6px 14px;
   margin-top:8px;
 }
-.ms-bar{
-  width:92px;height:7px;position:relative;
-  border-left:1px solid rgba(214,178,96,.78);
-  border-right:1px solid rgba(214,178,96,.78);
-  border-bottom:1px solid rgba(214,178,96,.78);
-  filter:drop-shadow(0 1px 2px rgba(0,0,0,.9));
-}
-.ms-bar::after{
-  content:"";position:absolute;left:50%;bottom:0;width:1px;height:4px;background:rgba(214,178,96,.78);
-}
-.ms-txt{
-  font-size:9.5px;letter-spacing:.18em;color:#cfc2a6;
-  font-variant-numeric:tabular-nums;white-space:nowrap;
-  text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.9);
-}
-
 .map-card{
   position:absolute;z-index:9;
   right:clamp(16px,2.8vw,50px);top:50%;
@@ -1019,12 +910,8 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .mc-nav button:hover{color:var(--gold-2);border-color:rgba(201,162,74,.5);background:rgba(201,162,74,.1)}
 
 /* 索引项选中态 */
-.mi.on{background:linear-gradient(90deg,rgba(201,162,74,.14),rgba(201,162,74,0) 82%)}
-.mi.on .mi-name{color:#f0e5cd}
-.mi.on .mi-no{color:var(--gold)}
 
 @media (max-width:900px){
-  .map-scale{top:auto;bottom:96px;left:16px}
   .map-index{display:none}
   .map-card{
     left:0;right:0;bottom:0;top:auto;width:auto;min-height:0;
@@ -1080,11 +967,8 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .map-tabs .mt{padding:6px 20px 5px}
 
 /* 地区模式下让位：3D 画布、纸图、索引、比例尺、复位全部收起 */
-#scr-map.mode-region .map3d-hold,
 #scr-map.mode-region .atlas-wrap,
 #scr-map.mode-region .map-index,
-#scr-map.mode-region .map-scale,
-#scr-map.mode-region .map-reset,
 #scr-map.mode-region .map-top,
 #scr-map.mode-region .map-card{display:none!important}
 

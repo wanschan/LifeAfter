@@ -1,6 +1,6 @@
 /* ============================================================
    剧本杀「地区」模块 —— 视图切换 / 剧本选择 / 票据入场动画
-   依赖：无（自包含；只调用 window.Map3D.hide/show 做画布让位）
+   依赖：无（自包含；地图是手绘纸图，不需要和 3D 画布让位）
    ============================================================ */
 (function () {
   'use strict';
@@ -65,7 +65,6 @@
     $$('.screen').forEach(function (s) { s.classList.remove('on'); });
     var el = document.getElementById(id);
     if (el) el.classList.add('on');
-    if (window.Map3D && id !== 'scr-map') window.Map3D.hide();
   }
 
   /* ============================================================
@@ -89,37 +88,19 @@
     var hint = $('#map-hint');
     if (hint) hint.textContent = mode === 'region'
       ? '选择一处地点 · 掀开封条'
-      : '拖动旋转 · 滚轮缩放 · 点击地标';
+      : '选择一片区域 · 点击纸上的地名';
 
     var en = $('#mb-en');
     if (en) en.textContent = mode === 'region'
       ? 'OMEGA CHRONICLE · 维兰索尔 三处地点'
       : 'OMEGA CHRONICLE · 旧大陆 四境图';
 
-    if (mode === 'region') {
-      if (window.Map3D) window.Map3D.hide();
-      if (animate) {
-        var list = $('#rg-list');
-        if (list) {
-          list.classList.remove('rg-in');
-          void list.offsetWidth;
-          list.classList.add('rg-in');
-        }
-      }
-    } else if (window.Map3D) {
-      // 从「地区」切回来时 3D 可能还没初始化过（进地区时跳过了），这里补一次
-      var hasCanvas = document.querySelector('#map3d canvas');
-      if (!hasCanvas && window.ensureMap3D) {
-        if (animate) {
-          window.ensureMap3D().then(function (ok) {
-            if (ok) { window.Map3D.resize(); window.Map3D.show(); }
-          });
-        }
-      } else if (animate && window.Map3D.supported && window.Map3D.supported()) {
-        requestAnimationFrame(function () {
-          window.Map3D.resize();
-          window.Map3D.show();
-        });
+    if (mode === 'region' && animate) {
+      var list = $('#rg-list');
+      if (list) {
+        list.classList.remove('rg-in');
+        void list.offsetWidth;
+        list.classList.add('rg-in');
       }
     }
   }

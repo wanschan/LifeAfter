@@ -2,7 +2,7 @@
 """
 生成鸿蒙 ArkWeb 专用的自包含 HTML。
 
-把 web 版的 CSS / 6 个 JS / 4 张区域图 / 25 张分场插画全部内联进单个 HTML，
+把 web 版的 CSS / 9 个 JS / 6 张地图图 / 25 张分场插画全部内联进单个 HTML，
 放进 entry/src/main/resources/rawfile/index.html。ArkWeb 加载后零外部请求，
 彻底避开 rawfile 相对路径与资源协议差异的问题。
 
@@ -77,9 +77,6 @@ def main():
 
     # 2) JS 按原顺序内联
     scripts = [
-        'assets/map3d/three.min.js',
-        'assets/map3d/tex.js',
-        'assets/map3d/map3d.js',
         'assets/js/data.js',
         'assets/js/scenes.js',
         'assets/js/region.js',
@@ -170,7 +167,7 @@ def main():
     if (el) { el.click(); return true; }
     return false;
   };
-  // 诊断：ArkTS 侧可调用 window.__diag() 拿 WebGL / 地图引擎 / 视口状态
+  // 诊断：ArkTS 侧可调用 window.__diag() 拿视口 / 渲染状态
   window.__diag = function () {
     var c = document.createElement('canvas');
     var gl = null, err = '';
@@ -180,9 +177,7 @@ def main():
       webglClass: !!window.WebGLRenderingContext,
       glOk: !!gl,
       glErr: err,
-      map3d: typeof window.Map3D,
-      supported: (window.Map3D && window.Map3D.supported) ? window.Map3D.supported() : null,
-      canvasCount: document.querySelectorAll('#map3d canvas').length,
+      atlasOn: !!document.getElementById('atlas-wrap'),
       atlasHidden: (function(){var a=document.getElementById('atlas-wrap'); return a ? a.hidden : null})(),
       iw: window.innerWidth,
       ih: window.innerHeight,

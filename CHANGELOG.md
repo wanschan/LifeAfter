@@ -4,6 +4,54 @@
 
 ---
 
+## 26w51d
+
+**发布日期**：2026-12-09（第 51 周 · 周三）
+**版本类型**：地图页只留纸图，3D 全部拆除
+
+### 移除
+
+- **3D 地形整块删掉**。模拟器没有 WebGL，真机上为了省电和贴图内存也不想
+  再挂第二套渲染管线，与其留个永远走降级分支的死代码，不如删干净。
+- 删除的节点：`#map3d` 画布、`#map-loading` 加载层、`.map-scale` 比例尺、
+  `#map-reset` 复位视角按钮、`#map-preview` 悬停预览卡。
+- 删除的脚本：`assets/map3d/three.min.js`（594 KB）、
+  `assets/map3d/tex.js`（1.39 MB）、`assets/map3d/map3d.js`（15 KB）。
+- 删除的样式：`.map3d-hold` / `.map3d canvas` / `.mk*` 地标 /
+  `.map-loading` `.ml-*` / `.map-scale` `.ms-*` / `.map-reset`，
+  以及 `map-fallback` 那套「有 3D 才用得上」的分支规则。
+- `game.js` 里的 `ensureMap3D()`、`regionMarkers()`、`bindMarkerIndex()`、
+  `onPickRegion` 的相机联动一并清除；`region.js` / `drama.js` 里的
+  `Map3D.hide()` 让位调用也删了。
+
+### 保留 / 调整
+
+- 地图页现在就是 `assets/img/atlas.webp` 一张纸图 + 四个百分比热区，
+  点地名开右侧详情卡，点左下「四境索引」同样开卡，两者联动高亮。
+- 纸图烘焙源从 `assets/map3d/atlas-bake.html` 挪到
+  `assets/img/atlas-src/atlas-bake.html`，`scripts/bake_atlas.py` 路径同步。
+  以后改纸图跑一次那个脚本即可，不再依赖 3D 目录。
+- 顶栏「世界 / 地区」、左上「‹ 主界面」、图例、索引位置全部保持原样。
+
+### 体积
+
+| 产物 | 26w51c | 26w51d |
+|---|---|---|
+| 鸿蒙自包含 HTML | 4.54 MB | 2.70 MB |
+| HAP | 4.90 MB | 2.97 MB |
+
+### 实测
+
+- 桌面 1440×960：纸图 1353×846 完整加载（原图 1600×1000，`imgLoaded:true`），
+  4 个热区（230×110 可点），点「西陆平原」热区弹出详情卡且不越界。
+- 点索引「孤山」→ 卡片标题切到「孤山」。
+- 切「地区」页签：纸图 / 索引 / 顶栏全部让位，三张剧本卡正常；
+  切回「世界」纸图恢复，无 JS 异常。
+- 手机视口 390×844：纸图 386×241 完整、索引自动收起、返回键可见。
+- 旧节点核验：`map3d` / `map-loading` / `map-scale` / `map-reset` 全部 `false`。
+
+---
+
 ## 26w51c
 
 **发布日期**：2026-12-09（第 51 周 · 周三）

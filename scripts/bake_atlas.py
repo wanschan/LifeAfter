@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-重建手绘纸图（地图选择页在无 WebGL 时的降级视图）。
+重建手绘纸图（地图页现在只有这一张纸图，3D 地形已移除）。
 
 流程：
-    assets/map3d/atlas-bake.html  (SVG 源 + app.css)
+    assets/img/atlas-src/atlas-bake.html  (SVG 源，自包含)
         -> 无头 Chrome 渲染成 1600x1000 PNG
         -> 压成 assets/img/atlas.webp
 
@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BAKE_HTML = os.path.join(ROOT, 'assets', 'map3d', 'atlas-bake.html')
+BAKE_HTML = os.path.join(ROOT, 'assets', 'img', 'atlas-src', 'atlas-bake.html')
 TMP_PNG = os.path.join(ROOT, '.tmp', 'atlas-bake.png')
 OUT_WEBP = os.path.join(ROOT, 'assets', 'img', 'atlas.webp')
 

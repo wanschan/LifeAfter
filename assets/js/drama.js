@@ -29,7 +29,6 @@
     $$('.screen').forEach(function (s) { s.classList.remove('on'); });
     var el = document.getElementById(id);
     if (el) el.classList.add('on');
-    if (window.Map3D && id !== 'scr-map') window.Map3D.hide();
   }
 
   function esc(t) {

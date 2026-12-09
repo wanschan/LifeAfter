@@ -1,5 +1,5 @@
 /**
- * 把 assets/map3d/atlas-bake.html 里的手绘纸图 SVG 渲染成一张 1600x1000 的 PNG。
+ * 把 assets/img/atlas-src/atlas-bake.html 里的手绘纸图 SVG 渲染成一张 1600x1000 的 PNG。
  *
  * 为什么要有这一步：
  *   纸图原本是页面里一块 1600x1000 的大 SVG（2 万多条路径 + feDropShadow /
