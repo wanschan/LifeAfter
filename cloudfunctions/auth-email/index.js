@@ -90,6 +90,10 @@ function httpReq(method, urlStr, headers, payload) {
       port: u.port || 443,
       path: u.pathname + (u.search || ''),
       method: method,
+      /* api.brevo.com 同时有 AAAA 和 A 记录；SCF 运行时没有 IPv6 出站，
+       * Node 18+ 默认 autoSelectFamily 会并发连 IPv6，全部失败时抛 AggregateError。
+       * 强制 IPv4，绕开 IPv6。 */
+      family: 4,
       headers: Object.assign({
         'Content-Type': 'application/json',
         'Content-Length': body ? body.length : 0
@@ -108,7 +112,17 @@ function httpReq(method, urlStr, headers, payload) {
         }
       });
     });
-    req.on('error', reject);
+    req.on('error', function (e) {
+      /* Node 18+ 的 autoSelectFamily / DNS 多地址失败会抛 AggregateError，
+       * message 只有一个词。把内层每个 errno 展开，方便定位。 */
+      const inner = e && e.errors && e.errors.length
+        ? e.errors.map(function (x) {
+            return String((x && (x.code || x.errno || x.message)) || x);
+          }).join(' | ')
+        : '';
+      const head = String((e && (e.code || e.errno)) || (e && e.message) || e);
+      reject(new Error('NETWORK ' + head + (inner ? ' [' + inner + ']' : '')));
+    });
     req.setTimeout(15000, () => req.destroy(new Error('timeout')));
     if (body) req.write(body);
     req.end();
@@ -117,6 +131,36 @@ function httpReq(method, urlStr, headers, payload) {
 
 function emailDocKey(email) {
   return crypto.createHash('sha256').update(String(email).toLowerCase()).digest('hex');
+}
+
+/* ---------------- 自签 token（绕开浏览器 SDK 的 CORS / 安全域名限制） ----------------
+ * 环境是 PostgreSQL 底座 + supabase-like auth，custom 登录方式没开，
+ * 浏览器 SDK 换登录态会被 CORS 拦。这里云函数签发一个 HMAC token，
+ * 后续 save/load 都通过本 HTTP 网关代理，前端只需要一个 fetch。 */
+const TOKEN_SECRET = process.env.AUTH_TOKEN_SECRET ||
+  (cred && cred.private_key ? crypto.createHash('sha256').update(cred.private_key).digest('hex') : 'lifeafter-dev-secret');
+const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;   // 30 天
+
+function signToken(uid) {
+  const exp = String(Date.now() + TOKEN_TTL_MS);
+  const payload = uid + '.' + exp;
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  return payload + '.' + sig;
+}
+
+function verifyToken(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return null;
+    const payload = parts[0] + '.' + parts[1];
+    const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+    const a = Buffer.from(sig), b = Buffer.from(parts[2]);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    if (Number(parts[1]) < Date.now()) return null;
+    return parts[0];
+  } catch (e) {
+    return null;
+  }
 }
 
 /* ---------------- 验证码存取 ---------------- */
@@ -173,9 +217,39 @@ exports.main = async function (event) {
   const email = String(body.email || '').toLowerCase().trim();
   const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  if (action !== 'send' && action !== 'verify') {
+  if (action !== 'send' && action !== 'verify' && action !== 'save' && action !== 'load') {
     return json(400, { ok: false, error: 'unknown action' });
   }
+
+  /* ---- 云存档代理：前端只发一个 fetch 到本网关，绕开浏览器 SDK 的 CORS ---- */
+  if (action === 'save') {
+    const uid = verifyToken(body.token);
+    if (!uid) return json(401, { ok: false, error: 'BAD_TOKEN', note: '登录过期，请重新登录' });
+    const scriptId = String(body.scriptId || '').slice(0, 80);
+    if (!scriptId) return json(400, { ok: false, error: 'BAD_SCRIPT' });
+    try {
+      await db.collection('drama_saves').doc(uid + ':' + scriptId).set({
+        uid: uid, scriptId: scriptId, state: body.state || null, updatedAt: Date.now()
+      });
+      return json(200, { ok: true });
+    } catch (e) {
+      return json(500, { ok: false, error: 'SAVE_FAILED', note: String(e && e.message || e).slice(0, 160) });
+    }
+  }
+  if (action === 'load') {
+    const uid = verifyToken(body.token);
+    if (!uid) return json(401, { ok: false, error: 'BAD_TOKEN', note: '登录过期，请重新登录' });
+    const scriptId = String(body.scriptId || '').slice(0, 80);
+    if (!scriptId) return json(400, { ok: false, error: 'BAD_SCRIPT' });
+    try {
+      const r = await db.collection('drama_saves').doc(uid + ':' + scriptId).get();
+      const rec = Array.isArray(r.data) ? r.data[0] : r.data;
+      return json(200, { ok: true, state: (rec && rec.state) || null });
+    } catch (e) {
+      return json(500, { ok: false, error: 'LOAD_FAILED', note: String(e && e.message || e).slice(0, 160) });
+    }
+  }
+
   if (!emailRe.test(email)) {
     return json(400, { ok: false, error: 'BAD_EMAIL', note: '邮箱格式不对' });
   }
@@ -217,12 +291,17 @@ exports.main = async function (event) {
     return json(200, { ok: false, error: chk.error, note: chk.note });
   }
 
+  // customUserId 用邮箱哈希前 24 位：同一邮箱永远映射同一 uid
+  const customUserId = 'mail_' + emailDocKey(email).slice(0, 24);
+  /* 自签 token 是主通道：浏览器 SDK 在 PG 环境下换登录态要过 CORS 安全域名，
+   * 当前套餐加不了安全域名，所以前端直接用这个 token + 云函数代理读写存档。
+   * ticket 仍保留返回，方便以后安全域名放开后切回官方登录态。 */
+  const token = signToken(customUserId);
+  let ticket = null;
   try {
-    // customUserId 用邮箱哈希前 24 位：同一邮箱永远映射同一 uid
-    const customUserId = 'mail_' + emailDocKey(email).slice(0, 24);
-    const ticket = await auth.createTicket(customUserId, { useDefault: true });
-    return json(200, { ok: true, ticket: ticket, uid: customUserId });
+    ticket = await auth.createTicket(customUserId, { useDefault: true });
   } catch (e) {
-    return json(500, { ok: false, error: 'TICKET_FAILED', note: String(e && e.message || e).slice(0, 160) });
+    ticket = null;
   }
+  return json(200, { ok: true, token: token, ticket: ticket, uid: customUserId });
 };

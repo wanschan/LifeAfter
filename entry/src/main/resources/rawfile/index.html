@@ -1635,7 +1635,7 @@ window.__HM_NO_XFADE = true;
   <div class="lg-bg"></div>
   <div class="lg-inner">
     <div class="lg-k">ACCOUNT · 云端账号</div>
-    <h2 class="lg-h">登录后进入废土</h2>
+    <h2 class="lg-h">登录后进入</h2>
     <p class="lg-sub">进度存在云端，换设备也能接着玩。</p>
     <form class="lg-form" id="lg-form" autocomplete="off">
       <label class="lg-field">
@@ -6922,25 +6922,26 @@ window.DRAMA_SCRIPTS = {
   window.__CLOUD_ENV__ = 'cloud1-d6gdcca13b71e6566';
   window.__CLOUD_AUTH_URL__ = 'https://cloud1-d6gdcca13b71e6566-1524930793.ap-shanghai.app.tcloudbase.com/auth-email';
 </script>
-<script src="https://web.sdk.qcloud.com/tcb/cloudbase-js-sdk/1.7.0/cloudbase.full.js"></script>
 <script>
 /* ============================================================
    余烬纪 · 云端账号桥（邮箱验证码登录 + 云端进度）
    ------------------------------------------------------------
-   依赖顺序：本文件要在 drama.js / game.js 之后加载，因为它会挂
-   window.Drama.onLoad / onSave，以及 window.Game.onLoad / onSave。
+   登录链路（全部走云函数 HTTP 网关，不依赖浏览器 SDK / 安全域名）：
+     1) sendCode(email)      -> auth-email action=send   发验证码
+     2) verify(email, code)  -> auth-email action=verify 校验，拿 token
+     3) token 存 localStorage，30 天有效
+     4) save/load            -> auth-email action=save/load 代理云存档
 
-   登录方式：邮箱 + 6 位验证码。
-     1) cloud.sendCode(email)   -> 云函数 auth-email action=send
-     2) cloud.verify(email,code)-> 云函数 action=verify，拿 ticket
-     3) ticket 交给 cloudbase 前端 SDK 的自定义登录，拿到登录态
-     4) 之后所有存档都写到云数据库，进度跟着账号走
+   为什么不用 cloudbase JS SDK 的自定义登录：
+     当前环境是 PostgreSQL 底座 + supabase-like auth，custom 登录方式未开启，
+     且套餐不允许添加安全域名，浏览器 SDK 换登录态会被 CORS 拦死。
+     云函数签发的 HMAC token 走自家网关（CORS 全开），稳定可用。
 
    未登录 = 不能玩。所有「进入剧本 / 进入废土」入口都会被登录门挡住。
 
    可逆默认值：
-     CLOUD.envId       环境 ID，部署后要填（读 window.__CLOUD_ENV__）
-     CLOUD.authFnUrl   云函数 HTTP 地址，部署后要填
+     window.__CLOUD_ENV__      环境 ID
+     window.__CLOUD_AUTH_URL__ 云函数 HTTP 地址
    ============================================================ */
 (function () {
   'use strict';
@@ -6950,26 +6951,22 @@ window.DRAMA_SCRIPTS = {
     return Array.prototype.slice.call((r || document).querySelectorAll(s));
   };
 
-  /* ---------- 配置（部署时填真实值） ---------- */
+  /* ---------- 配置 ---------- */
   var ENV_ID = window.__CLOUD_ENV__ || '';
   var AUTH_URL = window.__CLOUD_AUTH_URL__ || '';
-
-  /* 动态读取：允许运行期覆盖 __CLOUD_ENV__ / __CLOUD_AUTH_URL__ */
   function cfgEnv() { return window.__CLOUD_ENV__ || ENV_ID; }
   function cfgAuth() { return window.__CLOUD_AUTH_URL__ || AUTH_URL; }
 
   /* ---------- 状态 ---------- */
-  var app = null;       // cloudbase app
-  var auth = null;      // cloudbase auth
-  var db = null;        // cloudbase db
-  var user = null;      // 当前登录用户
+  var user = null;      // { uid, customUserId, isLocalTest? }
+  var token = null;     // 云函数签发的 HMAC token
   var inited = false;
 
   var LS_KEY = 'yhj_cloud_uid';
+  var LS_TOKEN = 'yhj_cloud_token';
   var TEST_KEY = 'yhj_cloud_test';
   var TEST_CODE = '888888';   // 万能测试码：任意邮箱填这串即可进入，不依赖云端
 
-  /* 测试登录用 uid：同一邮箱稳定映射，规则与云函数 mail_<hash> 一致 */
   function testUid(email) {
     var s = String(email || 'test@local').toLowerCase();
     var h = 0;
@@ -6998,7 +6995,7 @@ window.DRAMA_SCRIPTS = {
       } catch (e) { ctl = null; }
       timer = setTimeout(function () {
         if (ctl) { try { ctl.abort(); } catch (e) {} }
-        reject(new Error('请求超时'));
+        reject(new Error('请求超时，检查网络后重试'));
       }, timeoutMs || 15000);
       fetch(url, opt).then(function (r) {
         clearTimeout(timer);
@@ -7007,6 +7004,18 @@ window.DRAMA_SCRIPTS = {
         clearTimeout(timer);
         reject(e);
       });
+    });
+  }
+
+  function call(action, payload) {
+    var url = cfgAuth();
+    if (!url) return Promise.reject(new Error('未配置云函数地址'));
+    var body = {};
+    body.action = action;
+    for (var k in (payload || {})) { if (Object.prototype.hasOwnProperty.call(payload, k)) body[k] = payload[k]; }
+    return post(url, body).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.note) || (r && r.error) || '请求失败');
+      return r;
     });
   }
 
@@ -7022,7 +7031,7 @@ window.DRAMA_SCRIPTS = {
   }
 
   function isConfigured() {
-    return !!(cfgEnv() && window.cloudbase);
+    return !!(cfgEnv() && cfgAuth());
   }
 
   /* ============================================================
@@ -7033,7 +7042,7 @@ window.DRAMA_SCRIPTS = {
     if (!g) return;
     g.classList.add('on');
     if (!isConfigured()) {
-      gateMsg('云端未配置：需填 ENV_ID 与云函数地址', true);
+      gateMsg('云端未配置：需填环境 ID 与云函数地址', true);
     } else if (!cfgAuth()) {
       gateMsg('未配置云函数地址', true);
     }
@@ -7058,106 +7067,96 @@ window.DRAMA_SCRIPTS = {
      发码 / 校验
      ============================================================ */
   function sendCode(email) {
-    var url = cfgAuth();
-    if (!url) {
-      return Promise.reject(new Error('未配置云函数地址'));
-    }
-    return post(url, { action: 'send', email: email }).then(function (r) {
-      if (!r || !r.ok) {
-        throw new Error((r && r.note) || (r && r.error) || '发送失败');
-      }
+    return call('send', { email: email });
+  }
+  function verify(email, code) {
+    return call('verify', { email: email, code: code }).then(function (r) {
+      if (!r.token) throw new Error('登录凭证缺失');
       return r;
     });
   }
 
-  function verify(email, code) {
-    var url = cfgAuth();
-    if (!url) {
-      return Promise.reject(new Error('未配置云函数地址'));
-    }
-    return post(url, { action: 'verify', email: email, code: code }).then(function (r) {
-      if (!r || !r.ok) {
-        throw new Error((r && r.note) || (r && r.error) || '验证失败');
-      }
-      if (!r.ticket) throw new Error('登录票据缺失');
-      return r;
-    });
+  /* token 形如 uid.exp.sig；只看 exp 做本地过期判断，签名由云函数校验 */
+  function tokenValid(t) {
+    try {
+      var parts = String(t || '').split('.');
+      if (parts.length !== 3) return false;
+      return Number(parts[1]) > Date.now();
+    } catch (e) { return false; }
   }
 
   /* ============================================================
      登录主流程
      ============================================================ */
+  function applyLogin(r) {
+    user = { uid: r.uid, customUserId: r.email || r.uid };
+    token = r.token;
+    try {
+      localStorage.setItem(LS_KEY, user.uid);
+      localStorage.setItem(LS_TOKEN, token);
+    } catch (e) {}
+    return user;
+  }
+
   function doLogin(email, code) {
     // 本地万能码：跳过云端，直接签发一个稳定 uid 的本地登录态
     if (String(code || '').trim() === TEST_CODE) {
       var em = String(email || '').trim().toLowerCase();
-      user = { uid: testUid(em), customUserId: em, isLocalTest: true };
       try {
-        localStorage.setItem(LS_KEY, user.uid);
         localStorage.setItem(TEST_KEY, em);
+        localStorage.removeItem(LS_TOKEN);
       } catch (e) {}
+      user = { uid: testUid(em), customUserId: em, isLocalTest: true };
+      token = null;
       return Promise.resolve(user);
     }
-    return verify(email, code).then(function (r) {
-      if (!auth || !auth.signInWithTicket) {
-        throw new Error('登录 SDK 未就绪，请检查网络后重试');
-      }
-      // 用 ticket 走 cloudbase 自定义登录
-      return auth.signInWithTicket(r.ticket).then(function () {
-        user = auth.currentUser;
-        if (user) {
-          try {
-            localStorage.setItem(LS_KEY, user.uid);
-            localStorage.removeItem(TEST_KEY);   // 真实登录后清掉测试态，避免下次覆盖
-          } catch (e) {}
-        }
-        return user;
-      });
+    var em = String(email || '').trim().toLowerCase();
+    return verify(em, code).then(function (r) {
+      try { localStorage.removeItem(TEST_KEY); } catch (e) {}
+      return applyLogin({ uid: r.uid, token: r.token, email: em });
     });
   }
 
   /* ============================================================
-     存档桥（给 drama.js / game.js 用）
+     云存档桥（走云函数代理，绕开 CORS）
      ============================================================ */
-  function cloudDocId(scriptId) {
-    var uid = user ? user.uid : 'anon';
-    return uid + ':' + scriptId;
-  }
-
   function cloudSave(scriptId, state) {
-    if (!db || !user) return Promise.resolve(false);
-    var doc = {
-      uid: user.uid,
-      scriptId: scriptId,
-      state: state,
-      updatedAt: Date.now()
-    };
-    return db.collection('drama_saves').doc(cloudDocId(scriptId))
-      .set(doc)
+    if (!user || !token) return Promise.resolve(false);
+    return call('save', { token: token, scriptId: scriptId, state: state })
       .then(function () { return true; })
       .catch(function () { return false; });
   }
 
   function cloudLoad(scriptId) {
-    if (!db || !user) return Promise.resolve(null);
-    return db.collection('drama_saves').doc(cloudDocId(scriptId))
-      .get()
-      .then(function (r) {
-        var rec = Array.isArray(r.data) ? r.data[0] : r.data;
-        return (rec && rec.state) ? rec.state : null;
-      })
+    if (!user || !token) return Promise.resolve(null);
+    return call('load', { token: token, scriptId: scriptId })
+      .then(function (r) { return r.state || null; })
       .catch(function () { return null; });
   }
 
   /* ============================================================
      初始化
      ============================================================ */
-  function restoreLocalTest() {
+  function restoreTest() {
     try {
       var em = localStorage.getItem(TEST_KEY);
       var uid = localStorage.getItem(LS_KEY);
       if (em && uid && /^mail_/.test(uid)) {
         user = { uid: uid, customUserId: em, isLocalTest: true };
+        token = null;
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function restoreToken() {
+    try {
+      var t = localStorage.getItem(LS_TOKEN);
+      var uid = localStorage.getItem(LS_KEY);
+      if (t && uid && /^mail_/.test(uid) && tokenValid(t)) {
+        user = { uid: uid, customUserId: uid };
+        token = t;
         return true;
       }
     } catch (e) {}
@@ -7167,42 +7166,17 @@ window.DRAMA_SCRIPTS = {
   function init() {
     if (inited) return Promise.resolve(user);
     inited = true;
-
-    if (restoreLocalTest()) {
+    bindGate();
+    if (restoreTest() || restoreToken()) {
       hideGate();
-      bindGate();
       return Promise.resolve(user);
     }
-
     if (!isConfigured()) {
-      // 没配 SDK / 环境：不主动弹门，由拦截入口在需要时弹；门内显示未配置提示
-      bindGate();
+      // 没配云端：不主动弹门，由入口拦截时在需要处弹
       return Promise.resolve(null);
     }
-
-    app = window.cloudbase.init({ env: cfgEnv() });
-    auth = app.auth();
-    db = app.database();
-
-    bindGate();
-
-    // 已有本地登录态则直接恢复，否则弹登录门
-    return new Promise(function (resolve) {
-      auth.getLoginState().then(function (st) {
-        user = (st && st.user) || null;
-        if (user) {
-          hideGate();
-          resolve(user);
-        } else {
-          showGate();
-          resolve(null);
-        }
-      }).catch(function () {
-        user = null;
-        showGate();
-        resolve(null);
-      });
-    });
+    showGate();
+    return Promise.resolve(null);
   }
 
   /* ============================================================
@@ -7276,11 +7250,16 @@ window.DRAMA_SCRIPTS = {
     user: function () { return user; },
     uid: function () { return user ? user.uid : null; },
     email: function () { return user ? (user.customUserId || user.uid) : null; },
+    token: function () { return token; },
     sendCode: sendCode,
     verify: verify,
     clearTest: function () {
-      try { localStorage.removeItem(TEST_KEY); localStorage.removeItem(LS_KEY); } catch (e) {}
-      user = null;
+      try {
+        localStorage.removeItem(TEST_KEY);
+        localStorage.removeItem(LS_KEY);
+        localStorage.removeItem(LS_TOKEN);
+      } catch (e) {}
+      user = null; token = null;
     },
     save: cloudSave,
     load: cloudLoad,

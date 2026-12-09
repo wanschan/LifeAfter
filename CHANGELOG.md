@@ -4,6 +4,41 @@
 
 ---
 
+## 26w51a
+
+**发布日期**：2026-12-09（第 51 周 · 周三）
+**版本类型**：登录彻底修复 + 云存档打通
+
+### 修复
+
+- **「还是登不上」的三个根因全部解决**：
+  1. 云函数发信稳定报 `AggregateError`：`api.brevo.com` 同时有 AAAA/A 记录，
+     SCF 运行时无 IPv6 出站，Node 20 默认 `autoSelectFamily` 并发连 IPv6 全失败。
+     给 `https.request` 加 `family: 4` 强制 IPv4，发码恢复正常。
+  2. 原 SDK 地址 `web.sdk.qcloud.com/tcb/cloudbase-js-sdk/1.7.0/cloudbase.full.js`
+     已 404，前端 `cloudbase` 全局对象根本没加载。
+  3. 环境是 PostgreSQL 底座 + supabase-like auth，custom 登录方式未开启，
+     且套餐不允许加安全域名，浏览器 SDK 换登录态必被 CORS 拦死。
+- **登录页标题**：「登录后进入废土」→「登录后进入」。
+
+### 架构调整
+
+- 前端 `cloud.js` 不再依赖 cloudbase JS SDK，改走云函数 HTTP 网关：
+  `send` / `verify` / `save` / `load` 四个 action 全部同域 fetch，CORS 全开。
+- 云函数 `verify` 签发 30 天 HMAC token（密钥取自自定义登录私钥派生），
+  前端存 localStorage；`save` / `load` 由云函数代理读写 `drama_saves`。
+- `ticket` 仍保留返回，安全域名放开后可平滑切回官方登录态。
+- 移除 700 KB 的 SDK 外链，鸿蒙自包含 HTML 更小。
+
+### 实测
+
+- 发码 `{"ok":true}`；验证码校验返回 token + uid。
+- headless 浏览器完整走一遍：输入邮箱验证码 → `logged:true`、
+  uid `mail_b62b...`、登录门关闭。
+- 云存档 `save` → `load` 往返一致；篡改 token 被 401 拒绝。
+
+---
+
 ## 26w50b
 
 **发布日期**：2026-12-09（第 50 周 · 周三）
