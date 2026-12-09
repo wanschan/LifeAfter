@@ -51,7 +51,11 @@ EXCLUDE_DIRS = {
     '.tmp',            # hvigor 增量编译缓存，动辄几十 MB，绝不能进仓库
     '.preview', '.gradle', 'oh-package-cache',
 }
-EXCLUDE_FILES = {'local.properties', '.DS_Store'}
+EXCLUDE_FILES = {
+    'local.properties', '.DS_Store',
+    # 自定义登录私钥：只随函数包走 MCP 单独上传，绝不能进公开仓库
+    'tcb_custom_login.json',
+}
 EXCLUDE_EXT = {'.hap', '.log', '.tmp', '.pyc', '.zip'}
 
 if not TOKEN:

@@ -4,6 +4,34 @@
 
 ---
 
+## 26w50b
+
+**发布日期**：2026-12-09（第 50 周 · 周三）
+**版本类型**：邮箱验证码登录全链路打通
+
+### 修复
+
+- **自定义登录 ticket 签发**。此前 `verify` 阶段一直报「私钥未包含 env_id」，
+  根因是 `@cloudbase/node-sdk` 的 `credentials` 字段必须用下划线命名
+  （`env_id` / `private_key_id` / `private_key`），而非驼峰。改为按官方文档
+  直接 `require` 私钥 JSON，云函数随包携带，不再依赖环境变量传私钥。
+- **网关路由**。Event 函数 `auth-email` 通过 HTTP 网关暴露为
+  `/auth-email`，公网可直连，实测 `send` / `verify` 全部返回 200。
+
+### 已完成
+
+- 发码（Brevo）→ 验证码校验（云数据库 `auth_codes`）→ 自定义登录 ticket
+  签发三段全链路实测通过，`verify` 返回带 env 声明的合法 JWT。
+- `index.html` 填入 `window.__CLOUD_AUTH_URL__`，鸿蒙自包含 HTML 与 HAP
+  已重编译，登录门可直接连云端。
+
+### 部署说明
+
+- 私钥文件 `tcb_custom_login.json` 只随云函数包走 MCP 上传，
+  已加入发布脚本排除列表，绝不进公开仓库。
+- 云函数环境变量 `BREVO_API_KEY` / `BREVO_SENDER` / `CODE_TTL_MS`
+  需在 CloudBase 控制台手动配置。
+
 ## 26w50a
 
 **发布日期**：2026-12-04（第 50 周 · 周五）

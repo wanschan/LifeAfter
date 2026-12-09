@@ -35,17 +35,21 @@ const crypto = require('crypto');
 const { URL } = require('url');
 const CloudBase = require('@cloudbase/node-sdk');
 
-/* 初始化：优先用「自定义登录私钥」签 ticket（控制台下载的
- * tcb_custom_login_key.json 里的两个字段放环境变量）；没配私钥就
- * 退回云函数运行时默认凭证。两种都能调 app.auth().createTicket()。 */
+/* 初始化：官方文档要求 credentials 直接等于私钥 JSON 文件内容。
+ * 私钥文件随函数包一起上传，require 即可，字段名为下划线
+ * { env_id, private_key_id, private_key }。 */
 let db = null;
 let auth = null;
+let cred = null;
+try {
+  cred = require('./tcb_custom_login.json');
+} catch (e) {
+  cred = null;
+}
 (function initSdk() {
   const opts = { env: CloudBase.SYMBOL_CURRENT_ENV };
-  const pk = (process.env.TCB_PRIVATE_KEY || '').replace(/\\n/g, '\n');
-  const pkId = process.env.TCB_PRIVATE_KEY_ID || '';
-  if (pk && pkId) {
-    opts.credentials = { privateKey: pk, privateKeyId: pkId };
+  if (cred && cred.env_id && cred.private_key_id && cred.private_key) {
+    opts.credentials = cred;
   }
   const app = CloudBase.init(opts);
   db = app.database();
