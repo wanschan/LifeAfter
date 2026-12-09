@@ -270,7 +270,7 @@ exports.main = async function (event) {
   if (mode === 'chat') {
     const target = pickTarget(payload.text, payload.npcs) || 'narrator';
     const fallbackMap = {
-      narrator: '街上的雨小了一点。没人接你的话。',
+      narrator: '没有人接你的话。',
       default: '“……我不知道你在说什么。”'
     };
     const fallback = target === 'narrator' ? fallbackMap.narrator : fallbackMap.default;
