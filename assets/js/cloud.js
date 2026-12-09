@@ -1,11 +1,17 @@
 /* ============================================================
-   余烬纪 · 云端账号桥（邮箱验证码登录 + 云端进度）
+   余烬纪 · 云端账号桥（邮箱验证码 / 邮箱密码 双登录 + 云端进度）
    ------------------------------------------------------------
    登录链路（全部走云函数 HTTP 网关，不依赖浏览器 SDK / 安全域名）：
-     1) sendCode(email)      -> auth-email action=send   发验证码
-     2) verify(email, code)  -> auth-email action=verify 校验，拿 token
+     1) 验证码：sendCode(email) -> auth-email action=send   发 6 位码
+                verify(email, code) -> action=verify       校验，拿 token
+     2) 密码：  setPassword(email, code, pwd) -> action=setpwd  验证码 + 新密码，签发 token
+                loginPwd(email, pwd)        -> action=pwdlogin  直接校验密码，签发 token
      3) token 存 localStorage，30 天有效
-     4) save/load            -> auth-email action=save/load 代理云存档
+     4) save/load -> auth-email action=save/load 代理云存档
+
+   云存档只在「拿到 token」后才有：token 为空时 save/load 直接返回 false/null，
+   进度只落 localStorage（换设备就没了）。所以不要再用本地万能码进游戏——
+   任何登录方式都必须换取真 token。
 
    为什么不用 cloudbase JS SDK 的自定义登录：
      当前环境是 PostgreSQL 底座 + supabase-like auth，custom 登录方式未开启，
@@ -33,22 +39,16 @@
   function cfgAuth() { return window.__CLOUD_AUTH_URL__ || AUTH_URL; }
 
   /* ---------- 状态 ---------- */
-  var user = null;      // { uid, customUserId, isLocalTest? }
+  var user = null;      // { uid, customUserId }
   var token = null;     // 云函数签发的 HMAC token
   var inited = false;
+  var MODE = 'code';    // code | pwd | setpw
+  var saveWarned = false;
 
   var LS_KEY = 'yhj_cloud_uid';
   var LS_TOKEN = 'yhj_cloud_token';
-  var TEST_KEY = 'yhj_cloud_test';
-  var TEST_CODE = '888888';   // 万能测试码：任意邮箱填这串即可进入，不依赖云端
-
-  function testUid(email) {
-    var s = String(email || 'test@local').toLowerCase();
-    var h = 0;
-    for (var i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
-    var hex = ('00000000' + (h >>> 0).toString(16)).slice(-8);
-    return 'mail_' + hex + hex.slice(0, 8);
-  }
+  var LS_EMAIL = 'yhj_cloud_email';
+  var TEST_KEY = 'yhj_cloud_test';   // 旧版本「888888 万能码」留下的标记，只用于清理
 
   /* ============================================================
      工具
@@ -109,6 +109,8 @@
     return !!(cfgEnv() && cfgAuth());
   }
 
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   /* ============================================================
      登录门 UI
      ============================================================ */
@@ -126,11 +128,6 @@
     var g = $('#scr-login');
     if (g) g.classList.remove('on');
   }
-  function setGateState(which) {
-    var g = $('#scr-login');
-    if (!g) return;
-    g.dataset.state = which || 'email';
-  }
   function gateMsg(msg, isErr) {
     var el = $('#lg-msg');
     if (!el) return;
@@ -138,14 +135,53 @@
     el.className = 'lg-msg' + (isErr ? ' err' : '');
   }
 
+  /* 三种模式：验证码 / 密码 / 验证码设密码 */
+  function setMode(m) {
+    MODE = (m === 'pwd' || m === 'setpw') ? m : 'code';
+    var form = $('#lg-form');
+    if (form) form.setAttribute('data-mode', MODE);
+
+    $$('.lg-tab').forEach(function (b) {
+      var on = b.getAttribute('data-mode') === MODE;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+
+    var go = $('#lg-go');
+    if (go) {
+      if (MODE === 'setpw') go.innerHTML = '设置密码并进入 <span class="ar">&#8594;</span>';
+      else if (MODE === 'pwd') go.innerHTML = '密码登录 <span class="ar">&#8594;</span>';
+      else go.innerHTML = '登录并进入 <span class="ar">&#8594;</span>';
+    }
+
+    var toSet = $('#lg-to-setpw');
+    var toPwd = $('#lg-to-pwd');
+    if (toSet) toSet.hidden = (MODE === 'setpw');
+    if (toPwd) toPwd.hidden = (MODE === 'pwd');
+
+    gateMsg('');
+  }
+
   /* ============================================================
-     发码 / 校验
+     发码 / 校验 / 密码
      ============================================================ */
   function sendCode(email) {
     return call('send', { email: email });
   }
   function verify(email, code) {
     return call('verify', { email: email, code: code }).then(function (r) {
+      if (!r.token) throw new Error('登录凭证缺失');
+      return r;
+    });
+  }
+  function loginPwd(email, password) {
+    return call('pwdlogin', { email: email, password: password }).then(function (r) {
+      if (!r.token) throw new Error('登录凭证缺失');
+      return r;
+    });
+  }
+  function setPassword(email, code, password) {
+    return call('setpwd', { email: email, code: code, password: password }).then(function (r) {
       if (!r.token) throw new Error('登录凭证缺失');
       return r;
     });
@@ -163,47 +199,52 @@
   /* ============================================================
      登录主流程
      ============================================================ */
-  function applyLogin(r) {
-    user = { uid: r.uid, customUserId: r.email || r.uid };
+  function applyLogin(r, email) {
+    user = { uid: r.uid, customUserId: email || r.email || r.uid };
     token = r.token;
     try {
       localStorage.setItem(LS_KEY, user.uid);
       localStorage.setItem(LS_TOKEN, token);
+      if (email) localStorage.setItem(LS_EMAIL, email);
+      localStorage.removeItem(TEST_KEY);
     } catch (e) {}
     return user;
   }
 
-  function doLogin(email, code) {
-    // 本地万能码：跳过云端，直接签发一个稳定 uid 的本地登录态
-    if (String(code || '').trim() === TEST_CODE) {
-      var em = String(email || '').trim().toLowerCase();
-      try {
-        localStorage.setItem(TEST_KEY, em);
-        localStorage.removeItem(LS_TOKEN);
-      } catch (e) {}
-      user = { uid: testUid(em), customUserId: em, isLocalTest: true };
-      token = null;
-      return Promise.resolve(user);
-    }
-    var em = String(email || '').trim().toLowerCase();
-    return verify(em, code).then(function (r) {
-      try { localStorage.removeItem(TEST_KEY); } catch (e) {}
-      return applyLogin({ uid: r.uid, token: r.token, email: em });
-    });
+  function done() {
+    gateMsg('');
+    hideGate();
+    toast('登录成功');
+    window.dispatchEvent(new CustomEvent('cloud:login'));
   }
 
   /* ============================================================
      云存档桥（走云函数代理，绕开 CORS）
+     ------------------------------------------------------------
+     没有 token 就写不了云端；这时候必须让人知道，
+     否则会出现「以为在同步、其实只在本机」的情况。
      ============================================================ */
   function cloudSave(scriptId, state) {
-    if (!user || !token) return Promise.resolve(false);
+    if (!token) {
+      if (!saveWarned) {
+        saveWarned = true;
+        toast('未登录云端，进度只存在本机', 'err');
+      }
+      return Promise.resolve(false);
+    }
     return call('save', { token: token, scriptId: scriptId, state: state })
       .then(function () { return true; })
-      .catch(function () { return false; });
+      .catch(function (e) {
+        if (!saveWarned) {
+          saveWarned = true;
+          toast('云同步失败：' + (e && e.message ? e.message : '网络异常'), 'err');
+        }
+        return false;
+      });
   }
 
   function cloudLoad(scriptId) {
-    if (!user || !token) return Promise.resolve(null);
+    if (!token) return Promise.resolve(null);
     return call('load', { token: token, scriptId: scriptId })
       .then(function (r) { return r.state || null; })
       .catch(function () { return null; });
@@ -212,25 +253,25 @@
   /* ============================================================
      初始化
      ============================================================ */
-  function restoreTest() {
+  /* 旧版万能码留下的本地登录态：清掉，逼一次真登录，进度才进得了云端 */
+  function clearLegacyTest() {
     try {
       var em = localStorage.getItem(TEST_KEY);
-      var uid = localStorage.getItem(LS_KEY);
-      if (em && uid && /^mail_/.test(uid)) {
-        user = { uid: uid, customUserId: em, isLocalTest: true };
-        token = null;
-        return true;
-      }
+      if (!em) return;
+      localStorage.removeItem(TEST_KEY);
+      localStorage.removeItem(LS_KEY);
+      localStorage.removeItem(LS_TOKEN);
+      toast('旧版试玩登录已失效，请用邮箱重新登录');
     } catch (e) {}
-    return false;
   }
 
   function restoreToken() {
     try {
       var t = localStorage.getItem(LS_TOKEN);
       var uid = localStorage.getItem(LS_KEY);
+      var em = localStorage.getItem(LS_EMAIL);
       if (t && uid && /^mail_/.test(uid) && tokenValid(t)) {
-        user = { uid: uid, customUserId: uid };
+        user = { uid: uid, customUserId: em || uid };
         token = t;
         return true;
       }
@@ -242,7 +283,9 @@
     if (inited) return Promise.resolve(user);
     inited = true;
     bindGate();
-    if (restoreTest() || restoreToken()) {
+    setMode('code');
+    clearLegacyTest();
+    if (restoreToken()) {
       hideGate();
       return Promise.resolve(user);
     }
@@ -260,60 +303,133 @@
   var sending = false;
   var verifying = false;
 
+  function bindSend(btnSel, inputSel, focusSel) {
+    var btn = $(btnSel);
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var email = $('#lg-email');
+      if (!email) return;
+      var v = String(email.value || '').trim().toLowerCase();
+      if (!EMAIL_RE.test(v)) { gateMsg('邮箱格式不对', true); return; }
+      if (sending) return;
+      sending = true;
+      btn.disabled = true;
+      btn.textContent = '发送中…';
+      gateMsg('正在发送…');
+      sendCode(v).then(function () {
+        sending = false;
+        btn.disabled = false;
+        btn.textContent = '重新发送';
+        gateMsg('验证码已发送，5 分钟内有效');
+        var f = $(focusSel);
+        if (f) f.focus();
+      }).catch(function (err) {
+        sending = false;
+        btn.disabled = false;
+        btn.textContent = '获取验证码';
+        gateMsg(err && err.message ? err.message : '发送失败', true);
+      });
+    });
+  }
+
+  function readEmail() {
+    var el = $('#lg-email');
+    var v = String((el && el.value) || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(v)) { gateMsg('邮箱格式不对', true); return null; }
+    try { localStorage.setItem(LS_EMAIL, v); } catch (e) {}
+    return v;
+  }
+
+  function submitCode() {
+    var email = readEmail();
+    if (!email) return;
+    var codeEl = $('#lg-code');
+    var code = String((codeEl && codeEl.value) || '').trim();
+    if (!/^\d{6}$/.test(code)) { gateMsg('验证码是 6 位数字', true); return; }
+    gateMsg('验证中…');
+    return verify(email, code).then(function (r) {
+      applyLogin({ uid: r.uid, token: r.token }, email);
+      done();
+    }).catch(function (err) {
+      gateMsg(err && err.message ? err.message : '登录失败', true);
+    });
+  }
+
+  function submitPwd() {
+    var email = readEmail();
+    if (!email) return;
+    var pwdEl = $('#lg-pwd');
+    var pwd = String((pwdEl && pwdEl.value) || '');
+    if (pwd.length < 6) { gateMsg('密码至少 6 位', true); return; }
+    gateMsg('验证中…');
+    return loginPwd(email, pwd).then(function (r) {
+      applyLogin({ uid: r.uid, token: r.token }, email);
+      done();
+    }).catch(function (err) {
+      var m = err && err.message ? err.message : '登录失败';
+      if (/NO_PASSWORD|还没设过密码/.test(m)) {
+        setMode('setpw');
+        gateMsg('这个邮箱还没设密码：填验证码和新密码，设好就自动登录', true);
+      } else {
+        gateMsg(m, true);
+      }
+    });
+  }
+
+  function submitSetPwd() {
+    var email = readEmail();
+    if (!email) return;
+    var cEl = $('#lg-code2'), p1El = $('#lg-pwd2'), p2El = $('#lg-pwd3');
+    var c = String((cEl && cEl.value) || '').trim();
+    var p1 = String((p1El && p1El.value) || '');
+    var p2 = String((p2El && p2El.value) || '');
+    if (!/^\d{6}$/.test(c)) { gateMsg('验证码是 6 位数字', true); return; }
+    if (p1.length < 6) { gateMsg('密码至少 6 位', true); return; }
+    if (p1 !== p2) { gateMsg('两次输入的密码不一样', true); return; }
+    gateMsg('设置中…');
+    return setPassword(email, c, p1).then(function (r) {
+      applyLogin({ uid: r.uid, token: r.token }, email);
+      done();
+    }).catch(function (err) {
+      gateMsg(err && err.message ? err.message : '设置失败', true);
+    });
+  }
+
   function bindGate() {
     var form = $('#lg-form');
     if (form) {
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        var email = $('#lg-email');
-        var code = $('#lg-code');
-        if (!email || !code) return;
         if (verifying) return;
         verifying = true;
-        gateMsg('验证中…');
-        doLogin(email.value, code.value).then(function () {
-          verifying = false;
-          gateMsg('');
-          hideGate();
-          toast('登录成功');
-          window.dispatchEvent(new CustomEvent('cloud:login'));
-        }).catch(function (err) {
-          verifying = false;
-          gateMsg(err && err.message ? err.message : '登录失败', true);
-        });
+        var run = (MODE === 'pwd') ? submitPwd : (MODE === 'setpw' ? submitSetPwd : submitCode);
+        var release = function () { verifying = false; };
+        try {
+          Promise.resolve(run()).then(release, release);
+        } catch (err) {
+          release();
+        }
       });
     }
 
-    var sendBtn = $('#lg-send');
-    if (sendBtn) {
-      sendBtn.addEventListener('click', function () {
-        var email = $('#lg-email');
-        if (!email) return;
-        var v = (email.value || '').trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
-          gateMsg('邮箱格式不对', true);
-          return;
-        }
-        if (sending) return;
-        sending = true;
-        sendBtn.disabled = true;
-        sendBtn.textContent = '发送中…';
-        gateMsg('正在发送…');
-        sendCode(v).then(function () {
-          sending = false;
-          sendBtn.disabled = false;
-          sendBtn.textContent = '获取验证码';
-          gateMsg('验证码已发送，5 分钟内有效');
-          var code = $('#lg-code');
-          if (code) code.focus();
-        }).catch(function (err) {
-          sending = false;
-          sendBtn.disabled = false;
-          sendBtn.textContent = '获取验证码';
-          gateMsg(err && err.message ? err.message : '发送失败', true);
-        });
-      });
-    }
+    $$('.lg-tab').forEach(function (b) {
+      b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); });
+    });
+
+    var toSet = $('#lg-to-setpw');
+    if (toSet) toSet.addEventListener('click', function () { setMode('setpw'); });
+    var toPwd = $('#lg-to-pwd');
+    if (toPwd) toPwd.addEventListener('click', function () { setMode('pwd'); });
+
+    bindSend('#lg-send', '#lg-code', '#lg-code');
+    bindSend('#lg-send2', '#lg-code2', '#lg-code2');
+
+    // 上次用过的邮箱，省得每次手打
+    try {
+      var em = localStorage.getItem(LS_EMAIL);
+      var el = $('#lg-email');
+      if (em && el && !el.value) el.value = em;
+    } catch (e) {}
   }
 
   /* ============================================================
@@ -328,6 +444,11 @@
     token: function () { return token; },
     sendCode: sendCode,
     verify: verify,
+    loginPwd: loginPwd,
+    setPassword: setPassword,
+    mode: function () { return MODE; },
+    setMode: setMode,
+    showGate: showGate,
     clearTest: function () {
       try {
         localStorage.removeItem(TEST_KEY);
@@ -335,6 +456,10 @@
         localStorage.removeItem(LS_TOKEN);
       } catch (e) {}
       user = null; token = null;
+    },
+    logout: function () {
+      window.Cloud.clearTest();
+      showGate();
     },
     save: cloudSave,
     load: cloudLoad,

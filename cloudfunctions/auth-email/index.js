@@ -1,32 +1,44 @@
 /**
  * auth-email 云函数（CloudBase · HTTP 访问）
  * ------------------------------------------------------------
- * 作用：邮箱验证码登录。两个动作：
- *   action = "send"   给邮箱发 6 位验证码（走 Brevo）
- *   action = "verify" 校验验证码，用 @cloudbase/node-sdk 的
- *                     auth().createTicket() 签发自定义登录 ticket
+ * 作用：邮箱账号。两种登录方式 + 云存档代理。
+ *   action = "send"     给邮箱发 6 位验证码（走 Brevo）
+ *   action = "verify"   校验验证码，签发 HMAC token
+ *   action = "setpwd"   校验验证码 + 设置登录密码，签发 token（注册 / 改密同一入口）
+ *   action = "pwdlogin" 邮箱 + 密码直接登录，签发 token
+ *   action = "save"     代理写云存档（token 校验）
+ *   action = "load"     代理读云存档（token 校验）
  *
  * 关键：在 CloudBase 云函数运行时里，node-sdk 免密钥初始化——
  *   不需要腾讯云 SecretId / SecretKey，也不用开 CAM。
- *   （比手写 TC3 签名调 GetCustomAuthTicket 干净得多。）
  *
- * 验证码存 cloudbase 云数据库集合 `auth_codes`：
- *   文档 id = 邮箱 sha256；字段 { code, expireAt, try, createdAt }
- *   用掉即删，防重放。
+ * 存储（复用 auth_codes 集合，ADMINONLY 权限，前端读不到）：
+ *   验证码：文档 id = sha256(email)
+ *           { email, code, expireAt, try, createdAt }
+ *   密码：  文档 id = "pwd_" + sha256(email)
+ *           { email, algo:'scrypt', salt, hash, try, lockedUntil, updatedAt }
  *
  * 环境变量（控制台 → 云函数 → 配置）：
  *   BREVO_API_KEY   Brevo API Key（xkeysib-...）
  *   BREVO_SENDER    发件邮箱（Brevo 后台验证过；未验证也能发但易进垃圾箱）
  *   CODE_TTL_MS     验证码有效期，默认 300000（5 分钟）
+ *   AUTH_TOKEN_SECRET  可选，HMAC 密钥；不填则由私钥派生
  *
  * 请求（POST JSON）：
- *   { action: "send",   email: "a@b.c" }
- *   { action: "verify", email: "a@b.c", code: "123456" }
+ *   { action: "send",     email: "a@b.c" }
+ *   { action: "verify",   email: "a@b.c", code: "123456" }
+ *   { action: "setpwd",   email: "a@b.c", code: "123456", password: "xxxxxx" }
+ *   { action: "pwdlogin", email: "a@b.c", password: "xxxxxx" }
+ *   { action: "save",     token: "...", scriptId: "valan-lower", state: {...} }
+ *   { action: "load",     token: "...", scriptId: "valan-lower" }
  *
  * 响应：
  *   send   -> { ok:true }
- *   verify -> { ok:true, ticket:"...", uid:"mail_xxx" }
- *           -> { ok:false, error:"...", note:"..." }
+ *   verify -> { ok:true, token, ticket, uid, hasPwd }
+ *   setpwd -> { ok:true, token, uid }
+ *   pwdlogin -> { ok:true, token, uid }
+ *           -> { ok:false, error:"NO_PASSWORD", note:"..." }
+ *   其余失败 -> { ok:false, error:"...", note:"..." }
  */
 'use strict';
 
@@ -163,6 +175,45 @@ function verifyToken(token) {
   }
 }
 
+/* ---------------- 密码（scrypt） ---------------- */
+const PWD_PREFIX = 'pwd_';
+const PWD_MIN = 6;
+const PWD_MAX = 64;
+const PWD_MAX_TRY = 8;
+const PWD_LOCK_MS = 10 * 60 * 1000;
+
+function uidOf(email) {
+  return 'mail_' + emailDocKey(email).slice(0, 24);
+}
+
+function pwDocKey(email) {
+  return PWD_PREFIX + emailDocKey(email);
+}
+
+function makeSalt() {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+function hashPwd(password, salt) {
+  return crypto.scryptSync(String(password), salt, 64).toString('hex');
+}
+
+function sameHash(a, b) {
+  try {
+    const x = Buffer.from(String(a), 'hex');
+    const y = Buffer.from(String(b), 'hex');
+    return x.length === y.length && crypto.timingSafeEqual(x, y);
+  } catch (e) {
+    return false;
+  }
+}
+
+async function readPwd(email) {
+  const r = await db.collection('auth_codes').doc(pwDocKey(email)).get();
+  const rec = Array.isArray(r.data) ? r.data[0] : r.data;
+  return rec && rec.hash ? rec : null;
+}
+
 /* ---------------- 验证码存取 ---------------- */
 async function saveCode(email, code, ttlMs) {
   const key = emailDocKey(email);
@@ -217,7 +268,8 @@ exports.main = async function (event) {
   const email = String(body.email || '').toLowerCase().trim();
   const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  if (action !== 'send' && action !== 'verify' && action !== 'save' && action !== 'load') {
+  const ACTIONS = ['send', 'verify', 'setpwd', 'pwdlogin', 'save', 'load'];
+  if (ACTIONS.indexOf(action) < 0) {
     return json(400, { ok: false, error: 'unknown action' });
   }
 
@@ -276,7 +328,50 @@ exports.main = async function (event) {
     return json(200, { ok: true });
   }
 
-  // action === 'verify'
+  /* ---- 密码登录：不走验证码，不需要 Brevo ---- */
+  if (action === 'pwdlogin') {
+    const password = String(body.password || '');
+    if (password.length < PWD_MIN || password.length > PWD_MAX) {
+      return json(400, { ok: false, error: 'BAD_PASSWORD', note: '密码长度 6~64 位' });
+    }
+    let rec = null;
+    try {
+      rec = await readPwd(email);
+    } catch (e) {
+      return json(500, { ok: false, error: 'STORE_FAILED', note: String(e && e.message || e).slice(0, 160) });
+    }
+    if (!rec) {
+      return json(200, {
+        ok: false, error: 'NO_PASSWORD',
+        note: '这个邮箱还没设密码：用验证码登录一次，顺手设个密码'
+      });
+    }
+    if (rec.lockedUntil && rec.lockedUntil > Date.now()) {
+      const min = Math.ceil((rec.lockedUntil - Date.now()) / 60000);
+      return json(200, { ok: false, error: 'LOCKED', note: '密码错太多次，' + min + ' 分钟后再试' });
+    }
+    if (!sameHash(hashPwd(password, rec.salt), rec.hash)) {
+      const tries = (rec.try || 0) + 1;
+      const patch = { try: tries };
+      if (tries >= PWD_MAX_TRY) { patch.lockedUntil = Date.now() + PWD_LOCK_MS; patch.try = 0; }
+      try { await db.collection('auth_codes').doc(pwDocKey(email)).update(patch); } catch (e) {}
+      return json(200, { ok: false, error: 'PWD_MISMATCH', note: '密码不对' });
+    }
+    if (rec.try) {
+      try { await db.collection('auth_codes').doc(pwDocKey(email)).update({ try: 0, lockedUntil: 0 }); } catch (e) {}
+    }
+    return json(200, { ok: true, token: signToken(uidOf(email)), uid: uidOf(email) });
+  }
+
+  // 需要验证码的两种：verify / setpwd
+  // setpwd 先校验密码格式，再消费验证码——格式不对不该把码吃掉
+  if (action === 'setpwd') {
+    const pw = String(body.password || '');
+    if (pw.length < PWD_MIN || pw.length > PWD_MAX) {
+      return json(400, { ok: false, error: 'BAD_PASSWORD', note: '密码长度 6~64 位' });
+    }
+  }
+
   const code = String(body.code || '').trim();
   if (!/^\d{6}$/.test(code)) {
     return json(400, { ok: false, error: 'BAD_CODE', note: '验证码是 6 位数字' });
@@ -291,8 +386,32 @@ exports.main = async function (event) {
     return json(200, { ok: false, error: chk.error, note: chk.note });
   }
 
+  /* ---- 验证码 + 新密码：注册 / 改密（验证码已消费，防重放） ---- */
+  if (action === 'setpwd') {
+    const password = String(body.password || '');
+    if (password.length < PWD_MIN || password.length > PWD_MAX) {
+      return json(400, { ok: false, error: 'BAD_PASSWORD', note: '密码长度 6~64 位' });
+    }
+    const salt = makeSalt();
+    try {
+      await db.collection('auth_codes').doc(pwDocKey(email)).set({
+        email: email,
+        algo: 'scrypt',
+        salt: salt,
+        hash: hashPwd(password, salt),
+        try: 0,
+        lockedUntil: 0,
+        updatedAt: Date.now()
+      });
+    } catch (e) {
+      return json(500, { ok: false, error: 'STORE_FAILED', note: String(e && e.message || e).slice(0, 160) });
+    }
+    return json(200, { ok: true, token: signToken(uidOf(email)), uid: uidOf(email) });
+  }
+
+  // action === 'verify'
   // customUserId 用邮箱哈希前 24 位：同一邮箱永远映射同一 uid
-  const customUserId = 'mail_' + emailDocKey(email).slice(0, 24);
+  const customUserId = uidOf(email);
   /* 自签 token 是主通道：浏览器 SDK 在 PG 环境下换登录态要过 CORS 安全域名，
    * 当前套餐加不了安全域名，所以前端直接用这个 token + 云函数代理读写存档。
    * ticket 仍保留返回，方便以后安全域名放开后切回官方登录态。 */
@@ -303,5 +422,7 @@ exports.main = async function (event) {
   } catch (e) {
     ticket = null;
   }
-  return json(200, { ok: true, token: token, ticket: ticket, uid: customUserId });
+  let hasPwd = false;
+  try { hasPwd = !!(await readPwd(email)); } catch (e) { hasPwd = false; }
+  return json(200, { ok: true, token: token, ticket: ticket, uid: customUserId, hasPwd: hasPwd });
 };

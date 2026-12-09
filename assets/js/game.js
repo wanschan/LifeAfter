@@ -438,6 +438,17 @@
   function bindMap() {
     renderMapIndex();
 
+    // ---- 回主界面：清掉卡片、收起 3D，回标题页 ----
+    const home = $('#map-home');
+    if (home) {
+      home.addEventListener('click', () => {
+        closeMapCard(true);
+        if (window.Map3D) Map3D.hide();
+        refreshContinue();
+        show('scr-title');
+      });
+    }
+
     // ---- 3D：复位视角 ----
     const rb = $('#map-reset');
     if (rb) rb.addEventListener('click', () => { if (window.Map3D) Map3D.reset(); closeMapCard(true); });

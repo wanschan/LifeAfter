@@ -329,6 +329,23 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
   pointer-events:none;
 }
 .map-brand{display:flex;flex-direction:column;gap:5px}
+
+/* 大地图左上角：回主界面 */
+.map-home{
+  pointer-events:auto;align-self:flex-start;
+  display:inline-flex;align-items:center;gap:7px;
+  margin:0 0 10px;padding:6px 13px 6px 9px;
+  font-size:11px;letter-spacing:.18em;color:#b9ab90;
+  background:rgba(8,7,6,.58);
+  border:1px solid rgba(201,162,74,.22);border-radius:2px;
+  cursor:pointer;transition:color .25s ease,border-color .25s ease,background .25s ease;
+}
+.map-home .mh-ar{font-size:15px;line-height:1;opacity:.8}
+.map-home:hover{color:var(--gold-2);border-color:rgba(201,162,74,.55);background:rgba(201,162,74,.10)}
+.map-home:active{transform:translateY(1px)}
+/* 「地区」页签下由剧本列表自己的返回键负责，这里让位 */
+#scr-map.mode-region .map-home,
+#scr-map.mode-region .map-legend{display:none}
 .mb-cn{
   font-family:var(--serif);font-size:19px;letter-spacing:.42em;color:#cec2a8;
   text-shadow:0 2px 16px rgba(0,0,0,.9);
@@ -1586,7 +1603,31 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
   text-transform:uppercase;
 }
 .lg-h{font-size:24px;font-weight:600;letter-spacing:.04em;margin:0 0 8px;color:#e8ddc8}
-.lg-sub{font-size:13px;color:#8a7f6c;margin:0 0 26px;line-height:1.6}
+.lg-sub{font-size:13px;color:#8a7f6c;margin:0 0 20px;line-height:1.6}
+
+/* 登录方式切换：验证码 / 密码 */
+.lg-tabs{
+  display:flex;gap:2px;padding:3px;margin-bottom:18px;
+  border:1px solid rgba(190,150,80,.22);border-radius:2px;
+  background:rgba(10,9,8,.6);
+}
+.lg-tab{
+  flex:1;padding:9px 0;font-size:12.5px;letter-spacing:.1em;
+  color:#9a8f78;background:none;border:0;cursor:pointer;
+  transition:color .24s ease,background .24s ease;
+}
+.lg-tab:hover{color:#d3c6a6}
+.lg-tab.on{
+  color:#f2e6c8;
+  background:linear-gradient(180deg,rgba(201,162,74,.20),rgba(201,162,74,.05));
+}
+
+/* 按模式显隐字段：form[data-mode] 由 cloud.js 切换 */
+.lg-form .lg-field[data-for]{display:none}
+.lg-form[data-mode="code"] .lg-field[data-for="code"],
+.lg-form[data-mode="pwd"] .lg-field[data-for="pwd"],
+.lg-form[data-mode="setpw"] .lg-field[data-for="setpw"]{display:flex}
+
 .lg-form{display:flex;flex-direction:column;gap:16px}
 .lg-field{display:flex;flex-direction:column;gap:7px}
 .lg-field>span{font-size:12px;color:#a99a80;letter-spacing:.12em}
@@ -1606,6 +1647,14 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .lg-msg{min-height:18px;font-size:12.5px;color:#9a8f78;line-height:1.5}
 .lg-msg.err{color:#d08272}
 .lg-go{width:100%;height:48px;font-size:15px;letter-spacing:.1em}
+.lg-alt{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:14px}
+.lg-link{
+  padding:2px 0;font-size:11.5px;letter-spacing:.06em;color:#8a7f6a;
+  background:none;border:0;border-bottom:1px dashed rgba(138,127,106,.4);
+  cursor:pointer;line-height:1.7;
+}
+.lg-link:hover{color:var(--gold-2);border-bottom-color:rgba(201,162,74,.55)}
+.lg-link[hidden]{display:none}
 .lg-foot{
   margin-top:22px;text-align:center;font-size:11px;color:#5f5648;letter-spacing:.12em;
 }

@@ -17,19 +17,55 @@
     <div class="lg-k">ACCOUNT · 云端账号</div>
     <h2 class="lg-h">登录后进入</h2>
     <p class="lg-sub">进度存在云端，换设备也能接着玩。</p>
-    <form class="lg-form" id="lg-form" autocomplete="off">
+
+    <div class="lg-tabs" role="tablist" aria-label="登录方式">
+      <button class="lg-tab on" data-mode="code" role="tab" aria-selected="true" type="button">邮箱验证码</button>
+      <button class="lg-tab" data-mode="pwd" role="tab" aria-selected="false" type="button">邮箱密码</button>
+    </div>
+
+    <form class="lg-form" id="lg-form" data-mode="code" autocomplete="off">
       <label class="lg-field">
         <span>邮箱</span>
         <input id="lg-email" type="email" inputmode="email" placeholder="you@example.com" maxlength="80">
       </label>
-      <label class="lg-field lg-field-code">
+
+      <!-- 验证码模式 -->
+      <label class="lg-field lg-field-code" data-for="code">
         <span>验证码</span>
         <input id="lg-code" type="text" inputmode="numeric" placeholder="6 位数字" maxlength="6">
         <button class="lg-send" id="lg-send" type="button">获取验证码</button>
       </label>
+
+      <!-- 密码模式 -->
+      <label class="lg-field" data-for="pwd">
+        <span>密码</span>
+        <input id="lg-pwd" type="password" placeholder="至少 6 位" maxlength="64" autocomplete="current-password">
+      </label>
+
+      <!-- 设置 / 重设密码模式：验证码 + 新密码 -->
+      <label class="lg-field lg-field-code" data-for="setpw">
+        <span>验证码</span>
+        <input id="lg-code2" type="text" inputmode="numeric" placeholder="6 位数字" maxlength="6">
+        <button class="lg-send" id="lg-send2" type="button">获取验证码</button>
+      </label>
+      <label class="lg-field" data-for="setpw">
+        <span>新密码</span>
+        <input id="lg-pwd2" type="password" placeholder="至少 6 位" maxlength="64" autocomplete="new-password">
+      </label>
+      <label class="lg-field" data-for="setpw">
+        <span>再输一次</span>
+        <input id="lg-pwd3" type="password" placeholder="确认新密码" maxlength="64" autocomplete="new-password">
+      </label>
+
       <div class="lg-msg" id="lg-msg"></div>
-      <button class="btn-primary lg-go" type="submit">登录并进入 <span class="ar">&#8594;</span></button>
+      <button class="btn-primary lg-go" id="lg-go" type="submit">登录并进入 <span class="ar">&#8594;</span></button>
     </form>
+
+    <div class="lg-alt">
+      <button class="lg-link" id="lg-to-setpw" type="button">没设过密码 / 忘了密码？用验证码设一个</button>
+      <button class="lg-link" id="lg-to-pwd" type="button">已有密码，直接登录</button>
+    </div>
+
     <div class="lg-foot">登录即代表进度已同步至云端 · OMEGA CHRONICLE</div>
   </div>
 </section>
@@ -79,6 +115,9 @@
 
   <div class="map-top" data-page-node-id="sFtToqtk0g1xH7TdJRKvEi">
     <div class="map-brand" data-page-node-id="wOZKOXb9O59u1AFJrjRZ8O">
+      <button class="map-home" id="map-home" type="button" aria-label="返回主界面">
+        <span class="mh-ar">&#8249;</span><span class="mh-tx">主界面</span>
+      </button>
       <span class="mb-cn" id="mb-cn" data-page-node-id="r1d48tridC9TqJtkzVVFBr">余烬纪</span>
       <span class="mb-en" id="mb-en" data-page-node-id="H8C594BpXX31C2KM8n0Bsz">OMEGA CHRONICLE · 旧大陆 四境图</span>
       <div class="map-legend" data-page-node-id="HRFAfR5bQUPZWWkLAvNOdp">
