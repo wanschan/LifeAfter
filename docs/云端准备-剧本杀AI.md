@@ -157,3 +157,41 @@ window.Drama.setRemote('');
 - 模型只改写法，`say` 上限 420 字，超了截断，防止它写长篇旁白把节奏拖死。
 - 想让 AI 真正「自由发挥」剧情，得把判定也交给它，那时候剧本骨架、线索发放、
   结局条件都得改成服务端权威——那是另一个量级的工程，不是加个开关的事。
+
+---
+
+## 七、当前线上状态（26w51b）
+
+AI 已经接上，不再是「可选开关」：
+
+| 项 | 值 |
+|---|---|
+| 网关地址 | `https://cloud1-d6gdcca13b71e6566-1524930793.ap-shanghai.app.tcloudbase.com/drama-dm` |
+| 云函数 | `drama-dm`（Event · Nodejs20.19 · `index.main`） |
+| 模型 | DeepSeek `deepseek-chat`（OpenAI 兼容 `/chat/completions`） |
+| 路由 | 网关 `/drama-dm`，上游类型 SCF |
+| 密钥位置 | 云函数包内 `llm_key.json`（已被 `.gitignore` 与发布脚本双重排除） |
+
+前端在 `index.html` 里写死这个地址，`drama.js` 启动时读 `window.__DRAMA_DM_URL__`，
+所以鸿蒙包与网页版都不用额外配置。剧本界面顶栏的「AI 在场」小标亮着，
+说明这一局的说话由模型接管。
+
+三种模式：
+
+- `rewrite`：命中本地规则后改写台词，判定不动。
+- `chat`：没命中规则时以 NPC 身份接话，不推进幕次、不给线索。
+- `hint`：只回「提示 / 怎么办」时指方向，不报答案。
+
+换模型只改云函数里的 `LLM_MODEL` 环境变量或 `llm_key.json` 的 `model` 字段，
+前端不用动。
+
+---
+
+## 八、排障速查
+
+| 现象 | 先查什么 |
+|---|---|
+| 顶栏没有「AI 在场」 | `window.Drama.remote()` 是否为空；`index.html` 的 `__DRAMA_DM_URL__` 有没有被覆盖成空串 |
+| 说话后一直没有回应，最后出一句本地兜底 | 云函数日志有没有 `AggregateError`；确认 `postJson` 里 `family: 4` 还在 |
+| 回应是原文没改写 | 返回里 `source` 是 `fallback`，看 `note` 字段的报错 |
+| 想临时关掉 AI | 控制台 `Drama.setRemote('')`（持久化）或 `Drama.setRemote('', false)`（仅本次） |
